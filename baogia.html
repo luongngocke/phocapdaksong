@@ -1,280 +1,1125 @@
 <!DOCTYPE html>
-<html>
-  <head>
-    <base target="_top">
-    <!-- Bootstrap -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <!-- Thư viện hỗ trợ xuất PDF và Hình ảnh -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tra Cứu Báo Giá Sản Phẩm - Tiến Phát</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tải Font Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Tải thư viện SheetJS (xlsx) để đọc file Excel trực tiếp trên trình duyệt -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <!-- Tải thư viện icon Lucide -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            900: '#1e3a8a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
     <style>
-      body { background-color: #f8f9fa; padding: 10px; font-size: 14px; }
-      .left-panel { background: white; padding: 15px; border-radius: 5px; box-shadow: 0 0 5px rgba(0,0,0,0.1); height: 600px; overflow-y: auto;}
-      .right-panel { background: white; padding: 30px; border-radius: 5px; box-shadow: 0 0 5px rgba(0,0,0,0.1); height: 600px; overflow-y: auto;}
-      .preview-title { color: #1a428a; text-align: center; font-weight: bold; }
-      .table-preview th { background-color: #1a428a; color: white; text-align: center; }
-      .btn-custom { background-color: #1a428a; color: white; }
+        /* Tùy chỉnh thanh cuộn cho mượt mà */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
     </style>
-  </head>
-  <body>
-    <div class="container-fluid">
-      <div class="row">
-        
-        <!-- CỘT TRÁI: NHẬP LIỆU -->
-        <div class="col-md-5 left-panel">
-          <!-- Đã gắn hàm vào 3 nút bấm -->
-          <div class="d-flex justify-content-between mb-3">
-            <button class="btn btn-primary btn-sm" onclick="exportImage()">Xuất Hình Ảnh</button>
-            <button class="btn btn-danger btn-sm" onclick="exportPDF()">Xuất File PDF</button>
-            <button class="btn btn-success btn-sm" onclick="saveToSheet()" id="btnSave">Lưu Sheet</button>
-          </div>
-          
-          <div class="mb-3">
-            <label class="form-label fw-bold">Thông tin khách hàng</label>
-            <input type="text" id="customerName" class="form-control mb-2" placeholder="Kính gửi / Tên khách hàng" oninput="updatePreview()">
-            <input type="text" id="customerAddress" class="form-control mb-2" placeholder="Địa chỉ" oninput="updatePreview()">
-            <input type="text" id="customerContact" class="form-control mb-2" placeholder="Người liên hệ / Điện thoại" oninput="updatePreview()">
-          </div>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
 
-          <div class="mb-3">
-            <label class="form-label fw-bold">SẢN PHẨM</label>
-            <div class="input-group mb-2">
-              <select id="productSelect" class="form-select">
-                <option value="">-- Đang tải sản phẩm... --</option>
-              </select>
-              <button class="btn btn-custom" type="button" onclick="addProduct()">Thêm</button>
+    <!-- Thanh tiêu đề (Header) -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between py-4 gap-4">
+                <!-- Logo & Tên ứng dụng -->
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-600 to-brand-900 flex items-center justify-center text-white shadow-md">
+                            <i data-lucide="package-search" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <h1 class="text-xl font-bold text-slate-900 leading-tight">Báo Giá Tiến Phát</h1>
+                            <p class="text-xs text-slate-500 font-medium" id="dataStatus">Đang hiển thị dữ liệu mẫu</p>
+                        </div>
+                    </div>
+                    <!-- Nút upload trên mobile -->
+                    <label for="excelUpload" class="md:hidden cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 bg-brand-50 text-brand-700 hover:bg-brand-100 rounded-lg text-sm font-medium transition-colors border border-brand-200">
+                        <i data-lucide="upload" class="w-4 h-4"></i>
+                        <span>Nạp Excel</span>
+                    </label>
+                </div>
+
+                <!-- Khu vực tìm kiếm & Nút hành động -->
+                <div class="flex items-center gap-3 w-full md:w-auto flex-1 md:max-w-2xl md:ml-8">
+                    <div class="relative flex-1 flex">
+                        <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                            <i data-lucide="search" class="w-5 h-5 text-slate-400"></i>
+                        </div>
+                        <input 
+                            type="text" 
+                            id="searchInput" 
+                            placeholder="Nhập tên, mã sản phẩm hoặc quy cách..." 
+                            class="w-full pl-11 pr-10 py-2.5 bg-slate-100 border border-transparent focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-200 rounded-l-xl text-sm transition-all outline-none"
+                        >
+                        <!-- Nút xóa nhanh từ khóa -->
+                        <button id="clearSearchBtn" class="hidden absolute right-24 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 rounded-full">
+                            <i data-lucide="x" class="w-4 h-4"></i>
+                        </button>
+                        <!-- Nút Tìm kiếm theo yêu cầu -->
+                        <button id="searchBtn" class="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 active:bg-brand-800 text-white font-medium text-sm rounded-r-xl transition-colors flex items-center gap-2 shrink-0 shadow-sm">
+                            <span>Tìm kiếm</span>
+                        </button>
+                    </div>
+
+                    <!-- Nút upload Excel trên Desktop -->
+                    <label for="excelUpload" class="hidden md:inline-flex cursor-pointer items-center gap-2 px-4 py-2.5 bg-white hover:bg-slate-50 text-slate-700 rounded-xl text-sm font-medium transition-all border border-slate-300 shadow-sm shrink-0">
+                        <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600"></i>
+                        <span>Nạp file Excel</span>
+                    </label>
+                    <input type="file" id="excelUpload" accept=".xls,.xlsx,.csv" class="hidden">
+                    <!-- Nút xóa bộ nhớ tạm (chỉ hiện khi đã lưu dữ liệu) -->
+                    <button id="clearCacheBtn" onclick="clearCachedData()" class="hidden p-2.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-xl border border-slate-200 transition-colors shrink-0" title="Xóa dữ liệu đã lưu & quay về mặc định">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                </div>
             </div>
-            
-            <table class="table table-sm table-bordered mt-2" id="cartTable">
-              <thead><tr><th>Tên hàng</th><th width="60">SL</th><th width="50">Xóa</th></tr></thead>
-              <tbody></tbody>
-            </table>
-          </div>
+        </div>
+    </header>
 
-          <div class="mb-3">
-            <label class="form-label fw-bold">Thuế suất VAT (%):</label>
-            <input type="number" id="vatRate" class="form-control" value="10" oninput="updateTotals()">
-          </div>
+    <!-- Vùng phủ (Overlay) khi kéo thả file Excel vào trình duyệt -->
+    <div id="dragOverlay" class="fixed inset-0 z-50 hidden bg-brand-900/70 backdrop-blur-sm items-center justify-center p-6 pointer-events-none transition-opacity">
+        <div class="bg-white/95 border-4 border-dashed border-brand-500 rounded-3xl p-10 max-w-md w-full text-center shadow-2xl">
+            <div class="w-20 h-20 mx-auto bg-brand-100 text-brand-600 rounded-full flex items-center justify-center mb-4">
+                <i data-lucide="file-up" class="w-10 h-10"></i>
+            </div>
+            <h3 class="text-xl font-bold text-slate-900">Thả file Excel vào đây</h3>
+            <p class="text-sm text-slate-500 mt-2">Hỗ trợ định dạng .xls, .xlsx, .csv</p>
+        </div>
+    </div>
+
+    <!-- Nội dung chính -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        
+        <!-- Thông báo hướng dẫn nạp file (Có thể đóng) -->
+        <div id="uploadBanner" class="mb-6 bg-gradient-to-r from-brand-50 to-indigo-50 border border-brand-200 rounded-2xl p-4 sm:p-5 flex flex-col gap-4">
+            <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div class="flex items-start gap-3">
+                    <div class="p-2.5 bg-brand-100 rounded-xl text-brand-600 shrink-0 mt-0.5">
+                        <i data-lucide="file-spreadsheet" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm sm:text-base font-semibold text-slate-900">Nạp dữ liệu từ thiết bị hoặc đường link CSV</h3>
+                        <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
+                            Bạn có thể <strong>kéo thả file</strong> <code class="bg-white px-1.5 py-0.5 rounded border border-brand-200 text-brand-700">.xls / .xlsx / .csv</code> từ máy tính, chọn file hoặc tải trực tiếp từ link bên dưới.
+                        </p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 self-end sm:self-center shrink-0">
+                    <label for="excelUpload" class="cursor-pointer inline-flex items-center gap-2 px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-sm font-medium transition-colors shadow-sm">
+                        <i data-lucide="upload" class="w-4 h-4"></i>
+                        <span>Chọn từ thiết bị</span>
+                    </label>
+                    <button onclick="document.getElementById('uploadBanner').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 p-2 rounded-lg hover:bg-white/60 transition-colors" title="Đóng">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Thanh nạp dữ liệu từ đường link URL (CSV/Excel) -->
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-3 border-t border-brand-200/60">
+                <div class="relative flex-1">
+                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                        <i data-lucide="link" class="w-4 h-4 text-slate-400"></i>
+                    </div>
+                    <input
+                        type="url"
+                        id="csvUrlInput"
+                        value="https://phocapdaksong.vercel.app/tanphatad.csv"
+                        placeholder="Dán link file .csv hoặc .xlsx (https://...)"
+                        class="w-full pl-9 pr-3 py-2 bg-white border border-brand-200 focus:border-brand-500 focus:ring-2 focus:ring-brand-200 rounded-xl text-sm outline-none transition-all"
+                    >
+                </div>
+                <button
+                    id="loadUrlBtn"
+                    onclick="loadDataFromUrl()"
+                    class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-sm font-medium rounded-xl transition-colors flex items-center justify-center gap-2 shrink-0 shadow-sm"
+                >
+                    <i data-lucide="cloud-download" class="w-4 h-4"></i>
+                    <span>Tải từ link</span>
+                </button>
+            </div>
         </div>
 
-        <!-- CỘT PHẢI: XEM TRƯỚC BÁO GIÁ (Khu vực này sẽ được xuất file) -->
-        <div class="col-md-7 right-panel" id="baoGiaContent">
-          <h3 class="preview-title">BẢNG BÁO GIÁ</h3>
-          <p class="text-center" style="font-style: italic;">Số: BG-<span id="bgDate"></span>-001 | Ngày <span id="bgDateCurrent"></span></p>
-          
-          <div class="mt-4 mb-4">
-            <div><strong>Kính gửi:</strong> <span id="prevName">......................................................</span></div>
-            <div><strong>Địa chỉ:</strong> <span id="prevAddress">......................................................</span></div>
-            <div><strong>Người liên hệ:</strong> <span id="prevContact">......................................................</span></div>
-          </div>
-
-          <table class="table table-bordered table-preview">
-            <thead>
-              <tr>
-                <th>STT</th>
-                <th>Tên sản phẩm / Yêu cầu kỹ thuật</th>
-                <th>ĐVT</th>
-                <th>SL</th>
-                <th>Đơn giá</th>
-                <th>Thành tiền</th>
-              </tr>
-            </thead>
-            <tbody id="previewBody">
-              <tr><td colspan="6" class="text-center">Chưa chọn sản phẩm</td></tr>
-            </tbody>
-          </table>
-
-          <div class="row mt-3">
-            <div class="col-6"></div>
-            <div class="col-6 text-end">
-              <div>Cộng tiền hàng: <strong id="subTotal">0 ₫</strong></div>
-              <div>Thuế GTGT (<span id="vatLabel">10</span>%): <strong id="vatTotal">0 ₫</strong></div>
-              <hr>
-              <div style="color: #1a428a; font-size: 1.2em;"><strong>Tổng thanh toán: <span id="grandTotal">0 ₫</span></strong></div>
+        <!-- Thanh lọc theo loại sản phẩm & Chuyển đổi chế độ xem -->
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+            <!-- Danh sách loại sản phẩm (cuộn ngang trên mobile) -->
+            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1" id="categoryContainer">
+                <!-- Các nút danh mục sẽ được render bằng JS -->
             </div>
-          </div>
+
+            <!-- Số lượng kết quả & Nút chuyển Lưới/Bảng -->
+            <div class="flex items-center justify-between md:justify-end gap-4 shrink-0">
+                <p class="text-sm text-slate-500">
+                    Tìm thấy <strong id="resultCount" class="text-slate-900">0</strong> sản phẩm
+                </p>
+                <div class="flex items-center bg-slate-200/70 p-1 rounded-lg">
+                    <button id="viewGridBtn" class="p-1.5 rounded-md bg-white text-brand-600 shadow-sm transition-all" title="Xem dạng lưới">
+                        <i data-lucide="layout-grid" class="w-4 h-4"></i>
+                    </button>
+                    <button id="viewTableBtn" class="p-1.5 rounded-md text-slate-500 hover:text-slate-700 transition-all" title="Xem dạng bảng">
+                        <i data-lucide="list" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
         </div>
-        
-      </div>
+
+        <!-- Khu vực hiển thị dạng Lưới (Grid View) -->
+        <div id="productGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5">
+            <!-- Thẻ sản phẩm sẽ được render bằng JS -->
+        </div>
+
+        <!-- Khu vực hiển thị dạng Bảng (Table View) -->
+        <div id="productTableContainer" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                            <th class="py-3.5 px-4">Mã SP</th>
+                            <th class="py-3.5 px-4">Tên sản phẩm & Quy cách</th>
+                            <th class="py-3.5 px-4">Loại sản phẩm</th>
+                            <th class="py-3.5 px-4">ĐVT</th>
+                            <th class="py-3.5 px-4 text-right">Đơn giá</th>
+                            <th class="py-3.5 px-4 text-center">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody id="productTableBody" class="divide-y divide-slate-100 text-sm">
+                        <!-- Dòng dữ liệu sẽ được render bằng JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Trạng thái không tìm thấy sản phẩm -->
+        <div id="emptyState" class="hidden flex-col items-center justify-center py-16 px-4 text-center bg-white rounded-2xl border border-slate-200 border-dashed">
+            <div class="w-16 h-16 bg-slate-100 text-slate-400 rounded-full flex items-center justify-center mb-4">
+                <i data-lucide="search-x" class="w-8 h-8"></i>
+            </div>
+            <h3 class="text-lg font-semibold text-slate-900">Không tìm thấy sản phẩm nào</h3>
+            <p class="text-sm text-slate-500 mt-1 max-w-md">
+                Thử thay đổi từ khóa tìm kiếm hoặc chọn lại danh mục sản phẩm khác.
+            </p>
+            <button id="resetFilterBtn" class="mt-5 px-4 py-2 bg-brand-50 text-brand-700 hover:bg-brand-100 font-medium text-sm rounded-xl transition-colors">
+                Đặt lại bộ lọc
+            </button>
+        </div>
+
+        <!-- Khu vực Phân trang (Pagination) -->
+        <div id="paginationContainer" class="hidden mt-8 flex-col sm:flex-row items-center justify-between gap-4 bg-white px-4 py-3 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="flex items-center gap-3 text-sm text-slate-500">
+                <span>Hiển thị</span>
+                <select id="pageSizeSelect" class="bg-slate-50 border border-slate-200 text-slate-700 text-sm rounded-lg px-2.5 py-1.5 outline-none focus:border-brand-500 cursor-pointer">
+                    <option value="12">12</option>
+                    <option value="24" selected>24</option>
+                    <option value="48">48</option>
+                    <option value="96">96</option>
+                </select>
+                <span>/ trang</span>
+                <span class="hidden sm:inline text-slate-300">|</span>
+                <span id="pageInfo" class="hidden sm:inline">Đang xem 1 - 24</span>
+            </div>
+            <div id="paginationButtons" class="flex items-center gap-1.5 flex-wrap justify-center">
+                <!-- Các nút số trang sẽ được render bằng JS -->
+            </div>
+        </div>
+    </main>
+
+    <!-- Hộp thoại xem chi tiết sản phẩm (Modal) -->
+    <div id="detailModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden transform transition-all">
+            <div class="p-5 sm:p-6 border-b border-slate-100 flex items-start justify-between gap-4">
+                <div>
+                    <div class="flex items-center gap-2 mb-2">
+                        <span id="modalCategory" class="px-2.5 py-1 bg-brand-50 text-brand-700 text-xs font-semibold rounded-lg">Danh mục</span>
+                        <span id="modalCode" class="text-xs font-mono text-slate-400">MÃ SP</span>
+                    </div>
+                    <h2 id="modalName" class="text-lg sm:text-xl font-bold text-slate-900 leading-snug">Tên sản phẩm</h2>
+                </div>
+                <button onclick="closeModal()" class="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-xl transition-colors shrink-0">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-5 sm:p-6 space-y-4">
+                <div id="modalImageContainer" class="hidden rounded-xl overflow-hidden border border-slate-200 bg-slate-50 flex items-center justify-center max-h-60">
+                    <img id="modalImage" src="" alt="Hình sản phẩm" class="max-h-60 w-auto object-contain" onerror="document.getElementById('modalImageContainer').classList.add('hidden')">
+                </div>
+                <div class="bg-slate-50 rounded-xl p-4 flex items-center justify-between border border-slate-100">
+                    <div>
+                        <p class="text-xs text-slate-500 uppercase font-medium tracking-wider">Đơn giá tham khảo</p>
+                        <div class="flex items-baseline gap-2 mt-1 flex-wrap">
+                            <span id="modalPrice" class="text-2xl font-bold text-brand-700">0 đ</span>
+                            <span id="modalOriginalPrice" class="hidden text-sm text-slate-400 line-through">0 đ</span>
+                            <span id="modalUnit" class="text-sm font-medium text-slate-500">/ Cái</span>
+                        </div>
+                    </div>
+                </div>
+                <div>
+                    <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Quy cách / Mô tả</h4>
+                    <p id="modalSpec" class="text-sm text-slate-700 leading-relaxed bg-white p-3.5 rounded-xl border border-slate-200"></p>
+                </div>
+                <div id="modalLinkContainer" class="hidden">
+                    <a id="modalLink" href="#" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 text-sm font-medium text-brand-600 hover:text-brand-800 hover:underline">
+                        <i data-lucide="external-link" class="w-4 h-4"></i>
+                        <span>Mở link sản phẩm gốc</span>
+                    </a>
+                </div>
+            </div>
+            <div class="p-4 sm:p-5 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-3">
+                <button onclick="closeModal()" class="px-4 py-2 text-slate-600 hover:bg-slate-200/70 rounded-xl text-sm font-medium transition-colors">
+                    Đóng
+                </button>
+                <button onclick="copyProductInfo()" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-sm font-medium transition-colors flex items-center gap-2 shadow-sm">
+                    <i data-lucide="copy" class="w-4 h-4"></i>
+                    <span>Sao chép báo giá</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Thông báo Toast (Thay thế alert) -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 hidden transform transition-all duration-300 translate-y-4 opacity-0">
+        <div class="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-3 text-sm font-medium">
+            <i id="toastIcon" data-lucide="check-circle" class="w-5 h-5 text-emerald-400"></i>
+            <span id="toastMessage">Thao tác thành công</span>
+        </div>
     </div>
 
     <script>
-      let productsData = [];
-      let cart = [];
+        // ==========================================
+        // 1. DỮ LIỆU MẪU BAN ĐẦU (Cho đến khi nạp file Excel)
+        // ==========================================
+        let products = [
+            { code: 'TP-001', name: 'Thép hộp mạ kẽm 50x50x1.4mm', category: 'Thép hộp', unit: 'Cây (6m)', price: 245000, spec: 'Tiêu chuẩn ASTM A500, dày 1.4 ly' },
+            { code: 'TP-002', name: 'Thép hộp mạ kẽm 40x80x1.8mm', category: 'Thép hộp', unit: 'Cây (6m)', price: 385000, spec: 'Chịu lực tốt, dùng làm khung kèo' },
+            { code: 'TP-003', name: 'Tôn lạnh màu xanh ngọc 0.45mm', category: 'Tôn lợp', unit: 'Mét', price: 115000, spec: 'Khổ rộng 1.07m, 9 sóng vuông' },
+            { code: 'TP-004', name: 'Tôn cách nhiệt PU 3 lớp 0.40mm', category: 'Tôn lợp', unit: 'Mét', price: 168000, spec: 'Lớp xốp PU dày 16mm chống nóng' },
+            { code: 'TP-005', name: 'Ống nhựa PVC Bình Minh Ø90', category: 'Ống nhựa', unit: 'Cây (4m)', price: 192000, spec: 'Áp lực PN6, dày 2.9mm' },
+            { code: 'TP-006', name: 'Ống nhựa PVC Bình Minh Ø114', category: 'Ống nhựa', unit: 'Cây (4m)', price: 265000, spec: 'Áp lực PN6, thoát nước chính' },
+            { code: 'TP-007', name: 'Xi măng Hà Tiên PCB40 (Đa dụng)', category: 'Vật liệu xây dựng', unit: 'Bao (50kg)', price: 96000, spec: 'Đạt chuẩn TCVN 6260:2020' },
+            { code: 'TP-008', name: 'Thép cuộn xây dựng Hòa Phát Ø6', category: 'Thép xây dựng', unit: 'Kg', price: 16200, spec: 'Thép cuộn trơn CB240-T' },
+            { code: 'TP-009', name: 'Vít bắn tôn mạ kẽm 5cm', category: 'Phụ kiện', unit: 'Bịch (200 con)', price: 65000, spec: 'Có ron cao su chống dột' },
+            { code: 'TP-010', name: 'Keo silicone Apollo A500 (Trắng trong)', category: 'Phụ kiện', unit: 'Chai (300ml)', price: 52000, spec: 'Trung tính, chịu thời tiết tốt' },
+            { code: 'TP-011', name: 'Sơn chống rỉ hệ dầu Expo (Xám)', category: 'Sơn & Hóa chất', unit: 'Lon (800ml)', price: 118000, spec: 'Dùng cho sắt thép ngoài trời' },
+            { code: 'TP-012', name: 'Tấm xi măng Cemboard 3.5mm', category: 'Vật liệu xây dựng', unit: 'Tấm (1.22x2.44m)', price: 145000, spec: 'Làm trần thả, vách ngăn nhẹ' }
+        ];
 
-      window.onload = function() {
-        let today = new Date();
-        document.getElementById('bgDate').innerText = today.getFullYear().toString() + (today.getMonth()+1).toString().padStart(2, '0');
-        document.getElementById('bgDateCurrent').innerText = today.toLocaleDateString('vi-VN');
-        google.script.run.withSuccessHandler(populateProducts).getProductList();
-      };
+        // Trạng thái hiện tại của ứng dụng
+        let selectedCategory = 'Tất cả';
+        let searchQuery = '';
+        let currentView = 'grid'; // 'grid' hoặc 'table'
+        let currentModalProduct = null;
+        let currentPage = 1;
+        let itemsPerPage = 24;
+        const CACHE_KEY = 'tienphat_products_cache_v1';
+        const CACHE_NAME_KEY = 'tienphat_filename_cache_v1';
 
-      function populateProducts(data) {
-        productsData = data;
-        let select = document.getElementById('productSelect');
-        select.innerHTML = '<option value="">-- Chọn sản phẩm --</option>';
-        data.forEach((p, index) => {
-          let option = document.createElement('option');
-          option.value = index;
-          option.text = p.name + ' - ' + formatMoney(p.price);
-          select.appendChild(option);
+        // ==========================================
+        // 2. KHỞI TẠO & CÁC HÀM TIỆN ÍCH
+        // ==========================================
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            loadCachedData();
+            renderCategories();
+            renderProducts();
+            setupEventListeners();
         });
-      }
 
-      function updatePreview() {
-        document.getElementById('prevName').innerText = document.getElementById('customerName').value || '......................................................';
-        document.getElementById('prevAddress').innerText = document.getElementById('customerAddress').value || '......................................................';
-        document.getElementById('prevContact').innerText = document.getElementById('customerContact').value || '......................................................';
-      }
-
-      function addProduct() {
-        let select = document.getElementById('productSelect');
-        if(select.value === "") return;
-        let product = productsData[select.value];
-        let existing = cart.find(item => item.id === product.id);
-        if(existing) {
-          existing.qty += 1;
-        } else {
-          cart.push({ ...product, qty: 1 });
+        // Chuyển tiếng Việt có dấu thành không dấu để tìm kiếm/nhận diện
+        function normalizeText(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .toLowerCase()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/đ/g, 'd')
+                .replace(/Đ/g, 'd')
+                .trim();
         }
-        renderCart();
-      }
 
-      function updateQty(index, val) {
-        cart[index].qty = parseInt(val) || 1;
-        renderCart();
-      }
-
-      function removeItem(index) {
-        cart.splice(index, 1);
-        renderCart();
-      }
-
-      function renderCart() {
-        let cartBody = document.querySelector('#cartTable tbody');
-        let previewBody = document.getElementById('previewBody');
-        
-        cartBody.innerHTML = '';
-        previewBody.innerHTML = '';
-        
-        if(cart.length === 0) {
-          previewBody.innerHTML = '<tr><td colspan="6" class="text-center">Chưa chọn sản phẩm</td></tr>';
-        } else {
-          cart.forEach((item, index) => {
-            cartBody.innerHTML += `
-              <tr>
-                <td>${item.name}</td>
-                <td><input type="number" class="form-control form-control-sm" value="${item.qty}" min="1" onchange="updateQty(${index}, this.value)"></td>
-                <td><button class="btn btn-danger btn-sm" onclick="removeItem(${index})">X</button></td>
-              </tr>
-            `;
-            let rowTotal = item.qty * item.price;
-            previewBody.innerHTML += `
-              <tr>
-                <td class="text-center">${index + 1}</td>
-                <td>${item.name}</td>
-                <td class="text-center">${item.unit}</td>
-                <td class="text-center">${item.qty}</td>
-                <td class="text-end">${formatMoney(item.price)}</td>
-                <td class="text-end">${formatMoney(rowTotal)}</td>
-              </tr>
-            `;
-          });
+        // Định dạng tiền tệ VNĐ
+        function formatCurrency(value) {
+            const num = Number(value) || 0;
+            return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(num);
         }
-        updateTotals();
-      }
 
-      function updateTotals() {
-        let subTotal = 0;
-        cart.forEach(item => subTotal += (item.qty * item.price));
-        let vatRate = parseFloat(document.getElementById('vatRate').value) || 0;
-        let vatTotal = subTotal * (vatRate / 100);
-        let grandTotal = subTotal + vatTotal;
+        // Hiển thị thông báo Toast thay cho alert()
+        let toastTimeout = null;
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            const toastMessage = document.getElementById('toastMessage');
+            const toastIcon = document.getElementById('toastIcon');
+            if (!toast || !toastMessage || !toastIcon) return;
 
-        document.getElementById('vatLabel').innerText = vatRate;
-        document.getElementById('subTotal').innerText = formatMoney(subTotal);
-        document.getElementById('vatTotal').innerText = formatMoney(vatTotal);
-        document.getElementById('grandTotal').innerText = formatMoney(grandTotal);
-      }
+            toastMessage.textContent = message;
+            if (type === 'error') {
+                toastIcon.setAttribute('data-lucide', 'alert-circle');
+                toastIcon.className = 'w-5 h-5 text-red-400';
+            } else {
+                toastIcon.setAttribute('data-lucide', 'check-circle');
+                toastIcon.className = 'w-5 h-5 text-emerald-400';
+            }
+            lucide.createIcons();
 
-      function formatMoney(amount) {
-        return amount.toLocaleString('vi-VN') + ' ₫';
-      }
+            toast.classList.remove('hidden');
+            setTimeout(() => {
+                toast.classList.remove('translate-y-4', 'opacity-0');
+            }, 10);
 
-      // -----------------------------------------------------
-      // CÁC HÀM XỬ LÝ 3 NÚT BẤM (XUẤT HÌNH, XUẤT PDF, LƯU)
-      // -----------------------------------------------------
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('translate-y-4', 'opacity-0');
+                setTimeout(() => toast.classList.add('hidden'), 300);
+            }, 3000);
+        }
 
-      // 1. Xuất file PDF (Dùng thư viện html2pdf)
-      function exportPDF() {
-        if(cart.length === 0) { alert("Vui lòng thêm sản phẩm trước khi xuất!"); return; }
-        var element = document.getElementById('baoGiaContent');
-        var tenKhach = document.getElementById('customerName').value || "KhachHang";
-        var opt = {
-          margin:       0.3,
-          filename:     'BaoGia_' + tenKhach + '.pdf',
-          image:        { type: 'jpeg', quality: 0.98 },
-          html2canvas:  { scale: 2 }, // Tăng độ nét
-          jsPDF:        { unit: 'in', format: 'a4', orientation: 'portrait' }
-        };
-        // Ẩn thanh cuộn khi chụp PDF để tránh bị lỗi hiển thị
-        element.style.height = 'auto'; 
-        element.style.overflow = 'visible';
-        
-        html2pdf().set(opt).from(element).save().then(() => {
-            // Trả lại thanh cuộn sau khi tải xong
-            element.style.height = '600px'; 
-            element.style.overflowY = 'auto';
-        });
-      }
+        // Lưu dữ liệu vào bộ nhớ tạm (localStorage)
+        function saveCachedData(data, fileName) {
+            try {
+                localStorage.setItem(CACHE_KEY, JSON.stringify(data));
+                localStorage.setItem(CACHE_NAME_KEY, fileName || 'Excel');
+                document.getElementById('clearCacheBtn').classList.remove('hidden');
+            } catch (e) {
+                console.warn('Không thể lưu bộ nhớ tạm (file có thể quá lớn):', e);
+            }
+        }
 
-      // 2. Xuất Hình Ảnh (Dùng thư viện html2canvas)
-      function exportImage() {
-        if(cart.length === 0) { alert("Vui lòng thêm sản phẩm trước khi xuất!"); return; }
-        var element = document.getElementById('baoGiaContent');
-        var tenKhach = document.getElementById('customerName').value || "KhachHang";
-        
-        // Ẩn thanh cuộn để chụp toàn bộ ảnh
-        element.style.height = 'auto'; 
-        element.style.overflow = 'visible';
+        // Xóa dữ liệu bộ nhớ tạm và quay về mặc định
+        function clearCachedData() {
+            try {
+                localStorage.removeItem(CACHE_KEY);
+                localStorage.removeItem(CACHE_NAME_KEY);
+                document.getElementById('clearCacheBtn').classList.add('hidden');
+                document.getElementById('uploadBanner').classList.remove('hidden');
+                document.getElementById('dataStatus').textContent = 'Đã xóa bộ nhớ tạm';
+                showToast('Đã xóa dữ liệu lưu tạm!');
+            } catch (e) {
+                console.warn(e);
+            }
+        }
 
-        html2canvas(element, { scale: 2 }).then(canvas => {
-          let link = document.createElement('a');
-          link.download = 'BaoGia_' + tenKhach + '.png';
-          link.href = canvas.toDataURL('image/png');
-          link.click();
-          
-          // Trả lại thanh cuộn
-          element.style.height = '600px'; 
-          element.style.overflowY = 'auto';
-        });
-      }
+        // Tự động phân loại sản phẩm dựa trên tên sản phẩm
+        function detectCategoryByName(name, fallbackCategory = 'Khác') {
+            const norm = normalizeText(name);
+            const rules = [
+                { cat: 'Camera & An ninh', keywords: ['camera', 'cam ', 'dau ghi', 'nvr', 'dvr', 'ezviz', 'imou', 'hikvision', 'dahua', 'kbvision', 'yoo see', 'yoosee'] },
+                { cat: 'Màn hình', keywords: ['man hinh', 'monitor', 'lcd', 'led ', 'display'] },
+                { cat: 'Máy tính & Laptop', keywords: ['laptop', 'pc ', 'may tinh', 'may bo', 'all in one', 'aio', 'macbook', 'notebook'] },
+                { cat: 'Chuột', keywords: ['chuot', 'mouse'] },
+                { cat: 'Bàn phím', keywords: ['ban phim', 'keyboard', 'phim '] },
+                { cat: 'RAM', keywords: ['ram ', 'ddr3', 'ddr4', 'ddr5', 'bo nho trong'] },
+                { cat: 'CPU / Chip', keywords: ['cpu', 'chip ', 'intel', 'core i', 'ryzen', 'celeron', 'pentium', 'xeon'] },
+                { cat: 'Ổ cứng & Lưu trữ', keywords: ['ssd', 'hdd', 'o cung', 'nvme', 'the nho', 'sd card', 'usb ', 'flash'] },
+                { cat: 'Mainboard', keywords: ['mainboard', 'main ', 'bo mach chu'] },
+                { cat: 'VGA / Card đồ họa', keywords: ['vga', 'card man hinh', 'card do hoa', 'rtx', 'gtx', 'radeon'] },
+                { cat: 'Nguồn & Vỏ case', keywords: ['nguon', 'psu', 'adapter', 'sac ', 'vo case', 'case ', 'thung may'] },
+                { cat: 'Thiết bị mạng', keywords: ['wifi', 'router', 'switch', 'modem', 'access point', 'kich song', 'repeater', 'rj45', 'hat mang', 'cap mang'] },
+                { cat: 'Máy in & Mực in', keywords: ['may in', 'printer', 'muc in', 'toner', 'drum', 'giay in', 'may scan'] },
+                { cat: 'Âm thanh & Tai nghe', keywords: ['loa ', 'speaker', 'tai nghe', 'headphone', 'headset', 'mic ', 'micro'] },
+                { cat: 'Dây cáp & Phụ kiện', keywords: ['cap ', 'day ', 'hdmi', 'vga ', 'hub', 'chuyen doi', 'gia do', 'ban di', 'lot chuot', 'pin ', 'keo ', 'tản nhiệt', 'tan nhiet', 'fan '] }
+            ];
 
-      // 3. Gửi dữ liệu về Code.gs để Lưu vào Sheet
-      function saveToSheet() {
-        if(cart.length === 0) { alert("Không có sản phẩm để lưu!"); return; }
-        
-        let btn = document.getElementById('btnSave');
-        btn.innerText = "Đang lưu...";
-        btn.disabled = true;
+            for (const rule of rules) {
+                if (rule.keywords.some(kw => norm.includes(kw))) {
+                    return rule.cat;
+                }
+            }
+            return fallbackCategory;
+        }
 
-        let customerInfo = {
-          name: document.getElementById('customerName').value,
-          address: document.getElementById('customerAddress').value,
-          contact: document.getElementById('customerContact').value
-        };
-        
-        let grandTotalStr = document.getElementById('grandTotal').innerText;
+        // Tải dữ liệu từ bộ nhớ tạm (localStorage) nếu có
+        function loadCachedData() {
+            try {
+                const cached = localStorage.getItem(CACHE_KEY);
+                const cachedName = localStorage.getItem(CACHE_NAME_KEY);
+                if (cached) {
+                    const parsed = JSON.parse(cached);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        products = parsed;
+                        document.getElementById('dataStatus').textContent = `Đã lưu tạm: ${cachedName || 'Excel'} (${products.length} SP)`;
+                        document.getElementById('uploadBanner').classList.add('hidden');
+                        document.getElementById('clearCacheBtn').classList.remove('hidden');
+                    }
+                }
+            } catch (e) {
+                console.warn('Không thể đọc bộ nhớ tạm:', e);
+            }
+        }
 
-        // Gọi hàm saveDataToSheet trong file Code.gs
-        google.script.run
-          .withSuccessHandler(function(message) {
-             alert(message);
-             btn.innerText = "Lưu Sheet";
-             btn.disabled = false;
-          })
-          .saveDataToSheet(customerInfo, cart, grandTotalStr);
-      }
+        // Xử lý file Excel (.xls, .xlsx, .csv) dùng chung cho chọn file và kéo thả
+        function processExcelFile(file) {
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const buffer = e.target.result;
+                    let rows = [];
+
+                    // Cách 1: Đọc bằng thư viện SheetJS (chuẩn .xls, .xlsx, .csv)
+                    try {
+                        const data = new Uint8Array(buffer);
+                        const workbook = XLSX.read(data, { type: 'array' });
+                        const firstSheetName = workbook.SheetNames[0];
+                        const worksheet = workbook.Sheets[firstSheetName];
+                        rows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' });
+                    } catch (xlsxErr) {
+                        console.warn('SheetJS không đọc trực tiếp được, thử đọc dạng HTML/Text...', xlsxErr);
+                    }
+
+                    // Cách 2: Dự phòng nếu file .xls thực chất là bảng HTML do phần mềm xuất ra
+                    if (!rows || rows.length === 0) {
+                        const decoder = new TextDecoder('utf-8');
+                        const textContent = decoder.decode(buffer);
+                        if (textContent.toLowerCase().includes('<table')) {
+                            const parser = new DOMParser();
+                            const doc = parser.parseFromString(textContent, 'text/html');
+                            const trs = Array.from(doc.querySelectorAll('tr'));
+                            rows = trs.map(tr =>
+                                Array.from(tr.querySelectorAll('th, td')).map(td => td.innerText.trim())
+                            ).filter(r => r.some(cell => cell !== ''));
+                        }
+                    }
+
+                    if (!rows || rows.length === 0) {
+                        showToast('Không đọc được dữ liệu. Hãy mở file bằng Excel và Lưu lại dưới dạng .xlsx!', 'error');
+                        return;
+                    }
+
+                    // Nếu file CSV bị Excel gộp toàn bộ thành 1 cột (như dạng "Tên sản phẩm,Giá bán,Giá gốc,Link")
+                    const parseCsvLine = (line) => {
+                        const result = [];
+                        let current = '';
+                        let inQuotes = false;
+                        for (let i = 0; i < line.length; i++) {
+                            const char = line[i];
+                            if (char === '"') {
+                                if (inQuotes && line[i + 1] === '"') {
+                                    current += '"';
+                                    i++;
+                                } else {
+                                    inQuotes = !inQuotes;
+                                }
+                            } else if (char === ',' && !inQuotes) {
+                                result.push(current.trim());
+                                current = '';
+                            } else {
+                                current += char;
+                            }
+                        }
+                        result.push(current.trim());
+                        return result;
+                    };
+
+                    if (rows.length > 0 && rows[0].filter(c => String(c).trim() !== '').length === 1 && String(rows[0][0]).includes(',')) {
+                        rows = rows.map(r => {
+                            const firstCell = String(r[0] || '');
+                            return firstCell.includes(',') ? parseCsvLine(firstCell) : r;
+                        });
+                    }
+
+                    // Tìm dòng tiêu đề chứa các từ khóa như "tên", "mã", "giá", "loại"...
+                    const headerKeywords = ['ten', 'ma', 'gia', 'loai', 'san pham', 'hang hoa', 'don gia', 'dvt', 'quy cach', 'link', 'anh', 'hinh'];
+                    let headerRowIndex = 0;
+                    let maxScore = 0;
+
+                    for (let i = 0; i < Math.min(rows.length, 20); i++) {
+                        const row = rows[i];
+                        if (!Array.isArray(row)) continue;
+                        let score = 0;
+                        row.forEach(cell => {
+                            const norm = normalizeText(cell);
+                            if (norm && headerKeywords.some(kw => norm.includes(kw))) {
+                                score++;
+                            }
+                        });
+                        if (score > maxScore) {
+                            maxScore = score;
+                            headerRowIndex = i;
+                        }
+                    }
+
+                    // Xây dựng mảng object từ dòng tiêu đề tìm được
+                    const headers = rows[headerRowIndex].map((h, i) => String(h || `Col_${i}`).trim());
+                    const dataRows = rows.slice(headerRowIndex + 1);
+
+                    const jsonData = dataRows.map(r => {
+                        const obj = {};
+                        headers.forEach((h, i) => {
+                            obj[h] = r[i] !== undefined ? r[i] : '';
+                        });
+                        return obj;
+                    }).filter(rowObj => Object.values(rowObj).some(v => String(v).trim() !== ''));
+
+                    if (jsonData.length === 0) {
+                        showToast('Không tìm thấy dữ liệu sản phẩm trong file!', 'error');
+                        return;
+                    }
+
+                    // Ánh xạ cột linh hoạt (tự động nhận diện tên cột tiếng Việt phổ biến)
+                    const parsedProducts = jsonData.map((row, index) => {
+                        const keys = Object.keys(row);
+                        
+                        // Tìm giá trị theo từ khóa trong tên cột
+                        const findVal = (keywords) => {
+                            const foundKey = keys.find(k => 
+                                keywords.some(kw => normalizeText(k).includes(kw))
+                            );
+                            return foundKey ? row[foundKey] : '';
+                        };
+
+                        const code = findVal(['ma', 'code', 'id', 'sku']) || `SP-${index + 1}`;
+                        const name = findVal(['ten', 'san pham', 'name', 'hang hoa', 'vat tu']) || row[keys[1]] || row[keys[0]] || '';
+                        const rawCategory = findVal(['loai', 'nhom', 'danh muc', 'category']) || '';
+                        const category = (rawCategory && String(rawCategory).trim() !== '' && String(rawCategory).trim() !== 'Khác')
+                            ? String(rawCategory).trim()
+                            : detectCategoryByName(name, 'Khác');
+                        const unit = findVal(['dvt', 'don vi', 'unit']) || 'Cái';
+                        const rawPrice = findVal(['gia ban', 'don gia', 'gia', 'price', 'tien']) || 0;
+                        const rawOriginalPrice = findVal(['gia goc', 'gia cu', 'gia niem yet']) || 0;
+                        const link = String(findVal(['link', 'url', 'lien ket', 'duong dan']) || '').trim();
+                        const rawImage = String(findVal(['anh', 'hinh', 'image', 'img', 'photo']) || '').trim();
+                        const spec = findVal(['quy cach', 'mo ta', 'ghi chu', 'note', 'spec']) || (link ? 'Xem chi tiết tại link sản phẩm' : 'Đang cập nhật');
+
+                        // Nhận diện xem link hoặc cột ảnh có phải là đường dẫn hình ảnh trực tiếp không
+                        const isImageUrl = (u) => /^https?:\/\/.+\.(jpg|jpeg|png|webp|gif|bmp|svg)(\?.*)?$/i.test(u);
+                        const image = rawImage || (isImageUrl(link) ? link : '');
+
+                        // Xử lý giá tiền (loại bỏ dấu phẩy, chữ đ...)
+                        const cleanPrice = typeof rawPrice === 'number' 
+                            ? rawPrice 
+                            : Number(String(rawPrice).replace(/[^0-9]/g, '')) || 0;
+                        const cleanOriginalPrice = typeof rawOriginalPrice === 'number'
+                            ? rawOriginalPrice
+                            : Number(String(rawOriginalPrice).replace(/[^0-9]/g, '')) || 0;
+
+                        return {
+                            code: String(code).trim(),
+                            name: String(name).trim(),
+                            category: String(category).trim() || 'Khác',
+                            unit: String(unit).trim() || 'Cái',
+                            price: cleanPrice,
+                            originalPrice: cleanOriginalPrice,
+                            spec: String(spec).trim(),
+                            link: link,
+                            image: image
+                        };
+                    }).filter(p => p.name !== '');
+
+                    if (parsedProducts.length === 0) {
+                        showToast('Không có dòng sản phẩm hợp lệ nào trong file!', 'error');
+                        return;
+                    }
+
+                    products = parsedProducts;
+                    selectedCategory = 'Tất cả';
+                    searchQuery = '';
+                    currentPage = 1;
+
+                    const searchInput = document.getElementById('searchInput');
+                    if (searchInput) searchInput.value = '';
+                    const clearSearchBtn = document.getElementById('clearSearchBtn');
+                    if (clearSearchBtn) clearSearchBtn.classList.add('hidden');
+
+                    document.getElementById('dataStatus').textContent = `Đã nạp: ${file.name} (${products.length} SP)`;
+                    document.getElementById('uploadBanner').classList.add('hidden');
+
+                    saveCachedData(products, file.name);
+                    renderCategories();
+                    renderProducts();
+                    showToast(`Đã nạp thành công ${products.length} sản phẩm từ ${file.name}!`);
+                } catch (err) {
+                    console.error('Lỗi xử lý file Excel:', err);
+                    showToast('Có lỗi khi đọc file. Vui lòng kiểm tra lại định dạng file!', 'error');
+                }
+            };
+            reader.onerror = function() {
+                showToast('Không thể đọc file từ thiết bị!', 'error');
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        // Tải dữ liệu trực tiếp từ đường link URL (.csv, .xlsx, .xls)
+        async function loadDataFromUrl() {
+            const input = document.getElementById('csvUrlInput');
+            const btn = document.getElementById('loadUrlBtn');
+            const url = input ? input.value.trim() : '';
+
+            if (!url) {
+                showToast('Vui lòng nhập đường link file CSV hoặc Excel!', 'error');
+                return;
+            }
+
+            const originalHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Đang tải...</span>`;
+            lucide.createIcons();
+
+            try {
+                const response = await fetch(url);
+                if (!response.ok) {
+                    throw new Error(`Không thể tải file (HTTP ${response.status})`);
+                }
+                const blob = await response.blob();
+                const fileName = url.split('/').pop().split('?')[0] || 'data_online.csv';
+                const file = new File([blob], fileName, { type: blob.type || 'text/csv' });
+                processExcelFile(file);
+            } catch (err) {
+                console.error('Lỗi tải từ URL:', err);
+                showToast('Không tải được từ link (có thể do lỗi CORS hoặc mạng). Hãy tải file về máy rồi chọn từ thiết bị!', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = originalHtml;
+                lucide.createIcons();
+            }
+        }
+
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            processExcelFile(file);
+            // Reset input để có thể chọn lại cùng 1 file
+            event.target.value = '';
+        }
+
+        // ==========================================
+        // 4. RENDER GIAO DIỆN (DANH MỤC & SẢN PHẨM)
+        // ==========================================
+        function renderCategories() {
+            const container = document.getElementById('categoryContainer');
+            const categories = ['Tất cả', ...new Set(products.map(p => p.category))];
+
+            container.innerHTML = categories.map(cat => {
+                const isActive = cat === selectedCategory;
+                const count = cat === 'Tất cả' ? products.length : products.filter(p => p.category === cat).length;
+                return `
+                    <button 
+                        onclick="selectCategory('${cat.replace(/'/g, "\\'")}')"
+                        class="whitespace-nowrap px-4 py-2 rounded-xl text-sm font-medium transition-all flex items-center gap-2 shrink-0 ${
+                            isActive 
+                            ? 'bg-brand-600 text-white shadow-sm' 
+                            : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
+                        }"
+                    >
+                        <span>${cat}</span>
+                        <span class="text-xs px-1.5 py-0.5 rounded-md ${
+                            isActive ? 'bg-brand-500/50 text-white' : 'bg-slate-100 text-slate-500'
+                        }">${count}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectCategory(cat) {
+            selectedCategory = cat;
+            currentPage = 1;
+            renderCategories();
+            renderProducts();
+        }
+
+        function getFilteredProducts() {
+            const normalizedSearch = normalizeText(searchQuery);
+            return products.filter(item => {
+                const matchCategory = selectedCategory === 'Tất cả' || item.category === selectedCategory;
+                const matchSearch = !normalizedSearch || 
+                    normalizeText(item.name).includes(normalizedSearch) ||
+                    normalizeText(item.code).includes(normalizedSearch) ||
+                    normalizeText(item.spec).includes(normalizedSearch) ||
+                    normalizeText(item.category).includes(normalizedSearch);
+                return matchCategory && matchSearch;
+            });
+        }
+
+        function renderProducts() {
+            const filtered = getFilteredProducts();
+            const grid = document.getElementById('productGrid');
+            const tableContainer = document.getElementById('productTableContainer');
+            const tableBody = document.getElementById('productTableBody');
+            const emptyState = document.getElementById('emptyState');
+            const resultCount = document.getElementById('resultCount');
+            const paginationContainer = document.getElementById('paginationContainer');
+
+            resultCount.textContent = filtered.length;
+
+            if (filtered.length === 0) {
+                grid.classList.add('hidden');
+                tableContainer.classList.add('hidden');
+                paginationContainer.classList.add('hidden');
+                paginationContainer.classList.remove('flex');
+                emptyState.classList.remove('hidden');
+                emptyState.classList.add('flex');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            emptyState.classList.remove('flex');
+
+            // Tính toán phân trang
+            const totalPages = Math.ceil(filtered.length / itemsPerPage);
+            if (currentPage > totalPages) currentPage = totalPages;
+            if (currentPage < 1) currentPage = 1;
+
+            const startIndex = (currentPage - 1) * itemsPerPage;
+            const endIndex = Math.min(startIndex + itemsPerPage, filtered.length);
+            const paginatedItems = filtered.slice(startIndex, endIndex);
+
+            if (currentView === 'grid') {
+                grid.classList.remove('hidden');
+                tableContainer.classList.add('hidden');
+
+                grid.innerHTML = paginatedItems.map((item) => `
+                    <div class="bg-white rounded-2xl border border-slate-200 p-5 hover:shadow-lg hover:border-brand-300 transition-all flex flex-col justify-between group cursor-pointer" onclick="openModal(${products.indexOf(item)})">
+                        <div>
+                            <div class="flex items-start justify-between gap-2 mb-3">
+                                <span class="px-2.5 py-1 bg-slate-100 text-slate-600 group-hover:bg-brand-50 group-hover:text-brand-700 text-xs font-medium rounded-lg transition-colors truncate max-w-[65%]">
+                                    ${item.category}
+                                </span>
+                                <span class="text-xs font-mono text-slate-400 shrink-0">${item.code}</span>
+                            </div>
+                            ${item.image ? `
+                            <div class="w-full h-36 mb-3 rounded-xl overflow-hidden bg-slate-50 border border-slate-100 flex items-center justify-center">
+                                <img src="${item.image}" alt="${item.name.replace(/"/g, '&quot;')}" loading="lazy" class="w-full h-full object-contain group-hover:scale-105 transition-transform" onerror="this.parentElement.style.display='none'">
+                            </div>` : ''}
+                            <h3 class="font-semibold text-slate-900 text-base leading-snug mb-2 line-clamp-2 group-hover:text-brand-600 transition-colors">
+                                ${item.name}
+                            </h3>
+                            <p class="text-xs text-slate-500 line-clamp-2 mb-4">${item.spec}</p>
+                        </div>
+                        <div class="pt-3 border-t border-slate-100 flex items-end justify-between gap-2">
+                            <div>
+                                <p class="text-[11px] text-slate-400 uppercase font-medium tracking-wider">Đơn giá</p>
+                                <p class="text-lg font-bold text-brand-700 leading-tight">${formatCurrency(item.price)}</p>
+                                ${item.originalPrice && item.originalPrice > item.price ? `<p class="text-xs text-slate-400 line-through">${formatCurrency(item.originalPrice)}</p>` : ''}
+                            </div>
+                            <span class="text-xs font-medium text-slate-500 bg-slate-50 px-2 py-1 rounded-md border border-slate-200 shrink-0">
+                                / ${item.unit}
+                            </span>
+                        </div>
+                    </div>
+                `).join('');
+            } else {
+                grid.classList.add('hidden');
+                tableContainer.classList.remove('hidden');
+
+                tableBody.innerHTML = paginatedItems.map(item => `
+                    <tr class="hover:bg-brand-50/40 transition-colors cursor-pointer" onclick="openModal(${products.indexOf(item)})">
+                        <td class="py-3.5 px-4 font-mono text-xs text-slate-500 whitespace-nowrap">${item.code}</td>
+                        <td class="py-3.5 px-4 font-medium text-slate-900">
+                            <div class="flex items-center gap-3">
+                                ${item.image ? `<img src="${item.image}" alt="" class="w-10 h-10 rounded-lg object-contain bg-slate-50 border border-slate-200 shrink-0" onerror="this.style.display='none'">` : ''}
+                                <div>
+                                    <div>${item.name}</div>
+                                    <div class="text-xs text-slate-400 font-normal mt-0.5 line-clamp-1">${item.spec}</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="py-3.5 px-4 whitespace-nowrap">
+                            <span class="px-2.5 py-1 bg-slate-100 text-slate-600 text-xs font-medium rounded-lg">
+                                ${item.category}
+                            </span>
+                        </td>
+                        <td class="py-3.5 px-4 text-slate-600 whitespace-nowrap">${item.unit}</td>
+                        <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                            <div class="font-bold text-brand-700">${formatCurrency(item.price)}</div>
+                            ${item.originalPrice && item.originalPrice > item.price ? `<div class="text-xs text-slate-400 line-through">${formatCurrency(item.originalPrice)}</div>` : ''}
+                        </td>
+                        <td class="py-3.5 px-4 text-center whitespace-nowrap">
+                            <button class="text-brand-600 hover:text-brand-800 font-medium text-xs px-3 py-1.5 bg-brand-50 hover:bg-brand-100 rounded-lg transition-colors">
+                                Chi tiết
+                            </button>
+                        </td>
+                    </tr>
+                `).join('');
+            }
+
+            renderPagination(filtered.length, totalPages, startIndex + 1, endIndex);
+        }
+
+        function renderPagination(totalItems, totalPages, from, to) {
+            const container = document.getElementById('paginationContainer');
+            const buttons = document.getElementById('paginationButtons');
+            const pageInfo = document.getElementById('pageInfo');
+
+            if (totalItems <= 0) {
+                container.classList.add('hidden');
+                container.classList.remove('flex');
+                return;
+            }
+
+            container.classList.remove('hidden');
+            container.classList.add('flex');
+            pageInfo.textContent = `Đang xem ${from} - ${to} trong ${totalItems} SP`;
+
+            let html = '';
+            // Nút Trang trước
+            html += `<button onclick="goToPage(${currentPage - 1})" ${currentPage === 1 ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg text-sm font-medium border border-slate-200 transition-colors ${currentPage === 1 ? 'text-slate-300 bg-slate-50 cursor-not-allowed' : 'text-slate-600 hover:bg-slate-100 bg-white'}">Trước</button>`;
+
+            // Hiển thị các số trang thông minh (rút gọn bằng dấu ...)
+            const pages = [];
+            for (let i = 1; i <= totalPages; i++) {
+                if (i === 1 || i === totalPages || (i >= currentPage - 1 && i <= currentPage + 1)) {
+                    pages.push(i);
+                } else if (pages[pages.length - 1] !== '...') {
+                    pages.push('...');
+                }
+            }
+
+            pages.forEach(p => {
+                if (p === '...') {
+                    html += `<span class="px-2 text-slate-400 text-sm">...</span>`;
+                } else {
+                    const active = p === currentPage;
+                    html += `<button onclick="goToPage(${p})" class="w-9 h-9 rounded-lg text-sm font-medium transition-all ${active ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 border border-slate-200 bg-white'}">${p}</button>`;
+                }
+            });
+
+            // Nút Trang sau
+            html += `<button onclick="goToPage(${currentPage + 1})" ${currentPage === totalPages ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg text-sm font-medium border border-slate-200 transition-colors ${currentPage === totalPages ? 'text-slate-300 bg-slate-50 cursor-not-allowed' : 'text-slate-600 hover:bg-slate-100 bg-white'}">Sau</button>`;
+
+            buttons.innerHTML = html;
+        }
+
+        function goToPage(page) {
+            currentPage = page;
+            renderProducts();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // ==========================================
+        // 5. XỬ LÝ MODAL & SỰ KIỆN
+        // ==========================================
+        function openModal(index) {
+            const item = products[index];
+            if (!item) return;
+            currentModalProduct = item;
+
+            document.getElementById('modalCategory').textContent = item.category;
+            document.getElementById('modalCode').textContent = `MÃ SP: ${item.code}`;
+            document.getElementById('modalName').textContent = item.name;
+            document.getElementById('modalPrice').textContent = formatCurrency(item.price);
+            document.getElementById('modalUnit').textContent = `/ ${item.unit}`;
+            document.getElementById('modalSpec').textContent = item.spec;
+
+            const origPriceEl = document.getElementById('modalOriginalPrice');
+            if (item.originalPrice && item.originalPrice > item.price) {
+                origPriceEl.textContent = formatCurrency(item.originalPrice);
+                origPriceEl.classList.remove('hidden');
+            } else {
+                origPriceEl.classList.add('hidden');
+            }
+
+            const imgContainer = document.getElementById('modalImageContainer');
+            const imgEl = document.getElementById('modalImage');
+            if (item.image) {
+                imgEl.src = item.image;
+                imgContainer.classList.remove('hidden');
+            } else {
+                imgContainer.classList.add('hidden');
+                imgEl.src = '';
+            }
+
+            const linkContainer = document.getElementById('modalLinkContainer');
+            const linkEl = document.getElementById('modalLink');
+            if (item.link) {
+                linkEl.href = item.link;
+                linkContainer.classList.remove('hidden');
+            } else {
+                linkContainer.classList.add('hidden');
+                linkEl.href = '#';
+            }
+
+            const modal = document.getElementById('detailModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('detailModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            currentModalProduct = null;
+        }
+
+        function copyProductInfo() {
+            if (!currentModalProduct) return;
+            const text = `[${currentModalProduct.code}] ${currentModalProduct.name} - Giá: ${formatCurrency(currentModalProduct.price)} / ${currentModalProduct.unit}`;
+            
+            // Sử dụng execCommand để đảm bảo hoạt động tốt trong iframe
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast('Đã sao chép thông tin sản phẩm!');
+            } catch (err) {
+                showToast('Không thể sao chép!', 'error');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        function setupEventListeners() {
+            const searchInput = document.getElementById('searchInput');
+            const searchBtn = document.getElementById('searchBtn');
+            const clearSearchBtn = document.getElementById('clearSearchBtn');
+            const resetFilterBtn = document.getElementById('resetFilterBtn');
+            const viewGridBtn = document.getElementById('viewGridBtn');
+            const viewTableBtn = document.getElementById('viewTableBtn');
+            const excelUpload = document.getElementById('excelUpload');
+            const detailModal = document.getElementById('detailModal');
+
+            // Hàm thực hiện tìm kiếm
+            const executeSearch = () => {
+                searchQuery = searchInput.value.trim();
+                currentPage = 1;
+                clearSearchBtn.classList.toggle('hidden', !searchQuery);
+                renderProducts();
+            };
+
+            // Tìm khi nhấn nút "Tìm kiếm"
+            searchBtn.addEventListener('click', executeSearch);
+
+            // Tìm khi nhấn Enter hoặc gõ phím
+            searchInput.addEventListener('keyup', (e) => {
+                clearSearchBtn.classList.toggle('hidden', !searchInput.value);
+                if (e.key === 'Enter') {
+                    executeSearch();
+                } else {
+                    // Hỗ trợ lọc trực tiếp mượt mà khi người dùng gõ
+                    searchQuery = searchInput.value.trim();
+                    currentPage = 1;
+                    renderProducts();
+                }
+            });
+
+            // Xóa nhanh từ khóa
+            clearSearchBtn.addEventListener('click', () => {
+                searchInput.value = '';
+                searchQuery = '';
+                currentPage = 1;
+                clearSearchBtn.classList.add('hidden');
+                renderProducts();
+                searchInput.focus();
+            });
+
+            // Đặt lại bộ lọc
+            resetFilterBtn.addEventListener('click', () => {
+                selectedCategory = 'Tất cả';
+                searchQuery = '';
+                currentPage = 1;
+                searchInput.value = '';
+                clearSearchBtn.classList.add('hidden');
+                renderCategories();
+                renderProducts();
+            });
+
+            // Thay đổi số lượng sản phẩm trên mỗi trang
+            const pageSizeSelect = document.getElementById('pageSizeSelect');
+            if (pageSizeSelect) {
+                pageSizeSelect.addEventListener('change', (e) => {
+                    itemsPerPage = Number(e.target.value) || 24;
+                    currentPage = 1;
+                    renderProducts();
+                });
+            }
+
+            // Chuyển chế độ xem Lưới / Bảng
+            viewGridBtn.addEventListener('click', () => {
+                currentView = 'grid';
+                viewGridBtn.className = 'p-1.5 rounded-md bg-white text-brand-600 shadow-sm transition-all';
+                viewTableBtn.className = 'p-1.5 rounded-md text-slate-500 hover:text-slate-700 transition-all';
+                renderProducts();
+            });
+
+            viewTableBtn.addEventListener('click', () => {
+                currentView = 'table';
+                viewTableBtn.className = 'p-1.5 rounded-md bg-white text-brand-600 shadow-sm transition-all';
+                viewGridBtn.className = 'p-1.5 rounded-md text-slate-500 hover:text-slate-700 transition-all';
+                renderProducts();
+            });
+
+            // Nạp file Excel
+            excelUpload.addEventListener('change', handleFileUpload);
+
+            // Hỗ trợ kéo thả (Drag & Drop) file Excel trực tiếp vào màn hình
+            const dragOverlay = document.getElementById('dragOverlay');
+            let dragCounter = 0;
+
+            window.addEventListener('dragenter', (e) => {
+                e.preventDefault();
+                dragCounter++;
+                dragOverlay.classList.remove('hidden');
+                dragOverlay.classList.add('flex');
+            });
+
+            window.addEventListener('dragleave', (e) => {
+                e.preventDefault();
+                dragCounter--;
+                if (dragCounter <= 0) {
+                    dragCounter = 0;
+                    dragOverlay.classList.add('hidden');
+                    dragOverlay.classList.remove('flex');
+                }
+            });
+
+            window.addEventListener('dragover', (e) => {
+                e.preventDefault();
+            });
+
+            window.addEventListener('drop', (e) => {
+                e.preventDefault();
+                dragCounter = 0;
+                dragOverlay.classList.add('hidden');
+                dragOverlay.classList.remove('flex');
+                const file = e.dataTransfer?.files?.[0];
+                if (file) processExcelFile(file);
+            });
+
+            // Đóng modal khi click ra ngoài
+            detailModal.addEventListener('click', (e) => {
+                if (e.target === detailModal) closeModal();
+            });
+        }
     </script>
-  </body>
+</body>
 </html>
