@@ -1,0 +1,2092 @@
+<!DOCTYPE html>
+<html lang="vi" class="antialiased">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SheetView - Trình xem Google Sheet Đa Năng</title>
+  
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    /* Custom scrollbar hiding for horizontal chips */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* Smooth Bottom Sheet Animation */
+    .sheet-backdrop {
+      transition: opacity 0.25s ease;
+    }
+    .sheet-panel {
+      transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease;
+    }
+    /* Glassmorphism utility */
+    .glass-header {
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+    /* Sticky first column shadow in table */
+    .sticky-col-shadow {
+      box-shadow: 4px 0 8px -4px rgba(0, 0, 0, 0.12);
+    }
+    .dark .sticky-col-shadow {
+      box-shadow: 4px 0 8px -4px rgba(0, 0, 0, 0.5);
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col selection:bg-brand-500 selection:text-white">
+
+  <!-- ==================== STICKY GLASS HEADER ==================== -->
+  <header class="sticky top-0 z-30 glass-header bg-white/85 dark:bg-slate-900/85 border-b border-slate-200/80 dark:border-slate-800/80 transition-colors">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 space-y-2.5">
+      
+      <!-- Top Bar: Brand, Source Switcher & Actions -->
+      <div class="flex items-center justify-between gap-2">
+        <!-- Brand & Source Selector -->
+        <div class="flex items-center gap-2 min-w-0 flex-1">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-500 to-indigo-600 flex items-center justify-center text-white shadow-sm shrink-0">
+            <i data-lucide="table-2" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1.5">
+              <button id="btnOpenSources" class="flex items-center gap-1 text-left font-bold text-base sm:text-lg truncate hover:text-brand-600 dark:hover:text-brand-400 transition-colors max-w-full">
+                <span id="currentSourceName" class="truncate">SheetView</span>
+                <i data-lucide="chevron-down" class="w-4 h-4 shrink-0 text-slate-400"></i>
+              </button>
+            </div>
+            <p id="lastUpdatedText" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Đang khởi tạo...</p>
+          </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          <button id="btnRefresh" title="Làm mới dữ liệu" class="p-2.5 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition-all">
+            <i data-lucide="refresh-cw" id="iconRefresh" class="w-5 h-5"></i>
+          </button>
+          <button id="btnConfig" title="Cấu hình hiển thị" class="p-2.5 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition-all">
+            <i data-lucide="sliders-horizontal" class="w-5 h-5"></i>
+          </button>
+          <button id="btnTheme" title="Đổi giao diện Sáng/Tối" class="p-2.5 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition-all">
+            <i data-lucide="moon" id="iconTheme" class="w-5 h-5"></i>
+          </button>
+          <button id="btnGuide" title="Hướng dẫn kết nối" class="hidden sm:flex p-2.5 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition-all">
+            <i data-lucide="help-circle" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Search Bar & View Mode / Sort Controls -->
+      <div class="flex items-center gap-2">
+        <div class="relative flex-1">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input 
+            id="searchInput" 
+            type="text" 
+            placeholder="Tìm kiếm mọi thông tin (không dấu)..." 
+            class="w-full pl-10 pr-9 py-2.5 text-sm rounded-xl bg-slate-100 dark:bg-slate-800/90 border border-transparent focus:border-brand-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all placeholder:text-slate-400"
+          />
+          <button id="btnClearSearch" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- View Mode Switcher -->
+        <div class="flex items-center bg-slate-100 dark:bg-slate-800/90 p-1 rounded-xl shrink-0">
+          <button data-view="product" title="Giao diện Sản phẩm" class="view-btn p-1.5 rounded-lg transition-all">
+            <i data-lucide="shopping-bag" class="w-4 h-4"></i>
+          </button>
+          <button data-view="card" title="Dạng Thẻ" class="view-btn p-1.5 rounded-lg transition-all">
+            <i data-lucide="layout-grid" class="w-4 h-4"></i>
+          </button>
+          <button data-view="compact" title="Dạng Danh sách" class="view-btn p-1.5 rounded-lg transition-all">
+            <i data-lucide="list" class="w-4 h-4"></i>
+          </button>
+          <button data-view="table" title="Dạng Bảng" class="view-btn p-1.5 rounded-lg transition-all">
+            <i data-lucide="table" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Filter Chips & Sort Bar -->
+      <div id="filterBarContainer" class="flex items-center justify-between gap-2 pt-0.5">
+        <div id="filterChips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 flex-1">
+          <!-- Dynamic filter chips injected here -->
+        </div>
+        
+        <!-- Sort Dropdown Trigger -->
+        <div class="relative shrink-0">
+          <select id="sortSelect" aria-label="Sắp xếp" class="appearance-none bg-slate-100 dark:bg-slate-800/90 text-xs font-medium text-slate-700 dark:text-slate-300 pl-3 pr-7 py-1.5 rounded-lg border border-transparent focus:border-brand-500 focus:outline-none cursor-pointer">
+            <option value="">Sắp xếp</option>
+          </select>
+          <i data-lucide="arrow-up-down" class="w-3.5 h-3.5 text-slate-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+        </div>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- ==================== MAIN CONTENT ==================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4">
+    
+    <!-- Quick Stats Bar -->
+    <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-3 px-1">
+      <div class="flex items-center gap-2 flex-wrap">
+        <span class="inline-flex items-center gap-1 font-medium text-slate-700 dark:text-slate-300">
+          <i data-lucide="database" class="w-3.5 h-3.5 text-brand-500"></i>
+          Hiển thị <strong id="statFiltered" class="text-brand-600 dark:text-brand-400">0</strong> / <span id="statTotal">0</span> mục
+        </span>
+        <span id="autoProfileBadge" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[11px] font-medium"></span>
+        <span id="activeFilterBadge" class="hidden px-2 py-0.5 rounded-full bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400 font-medium"></span>
+      </div>
+      <button id="btnResetFilters" class="hidden text-brand-600 dark:text-brand-400 hover:underline font-medium shrink-0">
+        Xóa bộ lọc
+      </button>
+    </div>
+
+    <!-- Loading Skeleton -->
+    <div id="loadingState" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/70 dark:border-slate-800 animate-pulse space-y-3">
+        <div class="flex gap-3">
+          <div class="w-16 h-16 rounded-xl bg-slate-200 dark:bg-slate-800 shrink-0"></div>
+          <div class="flex-1 space-y-2 py-1">
+            <div class="h-4 bg-slate-200 dark:bg-slate-800 rounded w-3/4"></div>
+            <div class="h-3 bg-slate-200 dark:bg-slate-800 rounded w-1/2"></div>
+            <div class="h-5 bg-slate-200 dark:bg-slate-800 rounded-full w-20"></div>
+          </div>
+        </div>
+      </div>
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/70 dark:border-slate-800 animate-pulse space-y-3">
+        <div class="flex gap-3">
+          <div class="w-16 h-16 rounded-xl bg-slate-200 dark:bg-slate-800 shrink-0"></div>
+          <div class="flex-1 space-y-2 py-1">
+            <div class="h-4 bg-slate-200 dark:bg-slate-800 rounded w-2/3"></div>
+            <div class="h-3 bg-slate-200 dark:bg-slate-800 rounded w-1/3"></div>
+            <div class="h-5 bg-slate-200 dark:bg-slate-800 rounded-full w-24"></div>
+          </div>
+        </div>
+      </div>
+      <div class="hidden lg:block bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/70 dark:border-slate-800 animate-pulse space-y-3">
+        <div class="flex gap-3">
+          <div class="w-16 h-16 rounded-xl bg-slate-200 dark:bg-slate-800 shrink-0"></div>
+          <div class="flex-1 space-y-2 py-1">
+            <div class="h-4 bg-slate-200 dark:bg-slate-800 rounded w-4/5"></div>
+            <div class="h-3 bg-slate-200 dark:bg-slate-800 rounded w-1/2"></div>
+            <div class="h-5 bg-slate-200 dark:bg-slate-800 rounded-full w-16"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Error State -->
+    <div id="errorState" class="hidden bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-900/60 rounded-2xl p-5 sm:p-6 max-w-lg mx-auto my-6 shadow-sm">
+      <div class="flex items-start gap-3.5">
+        <div class="w-11 h-11 rounded-2xl bg-rose-100 dark:bg-rose-900/50 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+          <i data-lucide="lock" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0 flex-1">
+          <h3 class="font-bold text-base text-slate-900 dark:text-white">Chưa thể đọc dữ liệu Google Sheet</h3>
+          <p id="errorMessage" class="text-xs sm:text-sm text-rose-600 dark:text-rose-400 mt-1">File có thể đang ở chế độ riêng tư hoặc chưa bật quyền xem công khai.</p>
+        </div>
+      </div>
+
+      <div class="mt-4 bg-slate-50 dark:bg-slate-800/70 rounded-xl p-3.5 text-xs text-slate-600 dark:text-slate-300 space-y-2 border border-slate-200/70 dark:border-slate-700/60">
+        <p class="font-semibold text-slate-800 dark:text-slate-200">Cách mở quyền xem trong 10 giây:</p>
+        <ol class="list-decimal list-inside space-y-1.5 leading-relaxed">
+          <li>Mở file Google Sheet của bạn, bấm nút <strong>Chia sẻ (Share)</strong> ở góc trên bên phải.</li>
+          <li>Tại mục <strong>Quyền truy cập chung</strong>, đổi thành <strong>Bất kỳ ai có đường liên kết</strong>.</li>
+          <li>Đảm bảo vai trò là <strong>Người xem (Viewer)</strong> rồi bấm <strong>Xong</strong>.</li>
+        </ol>
+      </div>
+
+      <div class="mt-4 flex flex-wrap items-center gap-2">
+        <button id="btnRetry" class="flex-1 min-w-[130px] inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium shadow-sm active:scale-95 transition-all">
+          <i data-lucide="refresh-cw" class="w-4 h-4"></i> Thử tải lại ngay
+        </button>
+        <a id="btnOpenOriginalSheet" href="#" target="_blank" rel="noopener noreferrer" class="flex-1 min-w-[130px] inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium shadow-sm active:scale-95 transition-all">
+          <i data-lucide="external-link" class="w-4 h-4"></i> Mở Google Sheet
+        </a>
+        <button id="btnTryDemo" class="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm font-medium transition-colors">
+          <i data-lucide="sparkles" class="w-4 h-4 text-amber-500"></i> Xem thử dữ liệu mẫu
+        </button>
+      </div>
+    </div>
+
+    <!-- Empty State -->
+    <div id="emptyState" class="hidden text-center py-16 px-4">
+      <div class="w-16 h-16 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto mb-3">
+        <i data-lucide="search-x" class="w-8 h-8"></i>
+      </div>
+      <h3 class="font-semibold text-base text-slate-700 dark:text-slate-300">Không tìm thấy kết quả phù hợp</h3>
+      <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Thử thay đổi từ khóa tìm kiếm hoặc bỏ chọn bộ lọc.</p>
+    </div>
+
+    <!-- Data Container -->
+    <div id="dataContainer"></div>
+
+  </main>
+
+  <!-- ==================== DETAIL BOTTOM SHEET (MOBILE) / MODAL (DESKTOP) ==================== -->
+  <div id="detailModal" class="fixed inset-0 z-50 hidden">
+    <div id="detailBackdrop" class="sheet-backdrop fixed inset-0 bg-slate-950/60 backdrop-blur-sm opacity-0"></div>
+    <div id="detailPanel" class="sheet-panel fixed inset-x-0 bottom-0 md:inset-auto md:top-1/2 md:left-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:w-full md:max-w-xl bg-white dark:bg-slate-900 rounded-t-3xl md:rounded-2xl shadow-2xl max-h-[88vh] flex flex-col translate-y-full md:translate-y-4 md:opacity-0 border-t md:border border-slate-200 dark:border-slate-800">
+      
+      <!-- Drag Handle (Mobile) -->
+      <div class="md:hidden flex justify-center pt-3 pb-1 shrink-0">
+        <div class="w-10 h-1.5 rounded-full bg-slate-300 dark:bg-slate-700"></div>
+      </div>
+
+      <!-- Header -->
+      <div class="flex items-start justify-between gap-3 px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 shrink-0">
+        <div class="min-w-0">
+          <h2 id="detailTitle" class="font-bold text-lg text-slate-900 dark:text-white leading-snug break-words">Chi tiết mục</h2>
+          <p id="detailSubtitle" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate"></p>
+        </div>
+        <button id="btnCloseDetail" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white shrink-0">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Body -->
+      <div id="detailBody" class="p-5 overflow-y-auto space-y-4 flex-1">
+        <!-- Dynamic detail content -->
+      </div>
+
+      <!-- Quick Actions Footer -->
+      <div id="detailActions" class="px-5 py-3.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/90 rounded-b-none md:rounded-b-2xl flex flex-wrap items-center gap-2 shrink-0">
+        <!-- Dynamic action buttons -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SOURCES MANAGER MODAL ==================== -->
+  <div id="sourcesModal" class="fixed inset-0 z-50 hidden">
+    <div class="fixed inset-0 bg-slate-950/60 backdrop-blur-sm" onclick="closeModal('sourcesModal')"></div>
+    <div class="fixed inset-x-3 top-1/2 -translate-y-1/2 md:inset-auto md:top-1/2 md:left-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:w-full md:max-w-lg bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-h-[90vh] flex flex-col border border-slate-200 dark:border-slate-800">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-slate-800">
+        <div class="flex items-center gap-2">
+          <i data-lucide="layers" class="w-5 h-5 text-brand-500"></i>
+          <h2 class="font-bold text-base">Quản lý nguồn Google Sheet</h2>
+        </div>
+        <button onclick="closeModal('sourcesModal')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-5 flex-1">
+        <!-- Saved Sources List -->
+        <div>
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2.5">Nguồn dữ liệu của bạn</h3>
+          <div id="sourcesList" class="space-y-2">
+            <!-- Dynamic sources -->
+          </div>
+        </div>
+
+        <!-- Add / Edit Source Form -->
+        <form id="sourceForm" class="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-xl border border-slate-200/80 dark:border-slate-700/60 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 id="sourceFormTitle" class="text-sm font-bold text-slate-800 dark:text-slate-200">Thêm nguồn Google Sheet mới</h3>
+            <button type="button" id="btnCancelEditSource" class="hidden text-xs text-slate-500 hover:underline">Hủy sửa</button>
+          </div>
+          <input type="hidden" id="editSourceId" />
+          <div>
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Tên gợi nhớ *</label>
+            <input id="inputSourceName" type="text" required placeholder="VD: Kho hàng 2026, Danh bạ nhân sự..." class="w-full px-3 py-2 text-sm rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-brand-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Link Google Sheet hoặc Link CSV *</label>
+            <input id="inputSourceUrl" type="url" required placeholder="https://docs.google.com/spreadsheets/d/..." class="w-full px-3 py-2 text-sm rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-brand-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Tên trang tính / Sheet (Tùy chọn)</label>
+            <input id="inputSheetName" type="text" placeholder="Để trống sẽ lấy theo gid hoặc Sheet đầu tiên" class="w-full px-3 py-2 text-sm rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-brand-500 focus:outline-none" />
+          </div>
+          <div class="flex items-center justify-between pt-1">
+            <button type="button" onclick="openModal('guideModal')" class="text-xs text-brand-600 dark:text-brand-400 hover:underline flex items-center gap-1">
+              <i data-lucide="help-circle" class="w-3.5 h-3.5"></i> Cách bật quyền xem
+            </button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium shadow-sm active:scale-95 transition-all">
+              Lưu & Kết nối
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== DISPLAY CONFIG MODAL ==================== -->
+  <div id="configModal" class="fixed inset-0 z-50 hidden">
+    <div class="fixed inset-0 bg-slate-950/60 backdrop-blur-sm" onclick="closeModal('configModal')"></div>
+    <div class="fixed inset-x-3 top-1/2 -translate-y-1/2 md:inset-auto md:top-1/2 md:left-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:w-full md:max-w-md bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-h-[88vh] flex flex-col border border-slate-200 dark:border-slate-800">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-slate-800">
+        <div class="flex items-center gap-2">
+          <i data-lucide="sliders-horizontal" class="w-5 h-5 text-brand-500"></i>
+          <h2 class="font-bold text-base">Cấu hình hiển thị cột</h2>
+        </div>
+        <button onclick="closeModal('configModal')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4 flex-1">
+        <div class="grid grid-cols-1 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Cột Tiêu đề chính</label>
+            <select id="cfgTitleCol" class="w-full px-3 py-2 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-brand-500 focus:outline-none"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Cột Tiêu đề phụ</label>
+            <select id="cfgSubtitleCol" class="w-full px-3 py-2 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-brand-500 focus:outline-none"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Cột Hình ảnh đại diện</label>
+            <select id="cfgImageCol" class="w-full px-3 py-2 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-brand-500 focus:outline-none"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Cột Nhãn nổi bật (Badge)</label>
+            <select id="cfgBadgeCol" class="w-full px-3 py-2 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-brand-500 focus:outline-none"></select>
+          </div>
+        </div>
+
+        <div class="pt-2 border-t border-slate-100 dark:border-slate-800">
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Ẩn / Hiện các cột</label>
+          <div id="cfgVisibleCols" class="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+            <!-- Dynamic checkboxes -->
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+        <button id="btnAutoConfig" class="text-xs font-medium text-slate-500 hover:text-brand-600 dark:hover:text-brand-400">Tự động nhận diện lại</button>
+        <button id="btnSaveConfig" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium shadow-sm active:scale-95 transition-all">Áp dụng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 3-STEP GUIDE MODAL ==================== -->
+  <div id="guideModal" class="fixed inset-0 z-50 hidden">
+    <div class="fixed inset-0 bg-slate-950/60 backdrop-blur-sm" onclick="closeModal('guideModal')"></div>
+    <div class="fixed inset-x-3 top-1/2 -translate-y-1/2 md:inset-auto md:top-1/2 md:left-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:w-full md:max-w-md bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-slate-800">
+        <div class="flex items-center gap-2">
+          <i data-lucide="book-open" class="w-5 h-5 text-brand-500"></i>
+          <h2 class="font-bold text-base">Hướng dẫn kết nối (3 bước)</h2>
+        </div>
+        <button onclick="closeModal('guideModal')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4 text-sm">
+        <div class="flex gap-3">
+          <div class="w-7 h-7 rounded-full bg-brand-100 dark:bg-brand-900/40 text-brand-600 dark:text-brand-400 font-bold flex items-center justify-center shrink-0">1</div>
+          <div>
+            <h4 class="font-semibold text-slate-800 dark:text-slate-200">Mở file Google Sheet của bạn</h4>
+            <p class="text-slate-500 dark:text-slate-400 text-xs mt-0.5">Đảm bảo dòng đầu tiên (Row 1) là tên các cột tiêu đề (VD: Tên, Giá, SĐT, Hình ảnh...).</p>
+          </div>
+        </div>
+        <div class="flex gap-3">
+          <div class="w-7 h-7 rounded-full bg-brand-100 dark:bg-brand-900/40 text-brand-600 dark:text-brand-400 font-bold flex items-center justify-center shrink-0">2</div>
+          <div>
+            <h4 class="font-semibold text-slate-800 dark:text-slate-200">Bật quyền chia sẻ công khai</h4>
+            <p class="text-slate-500 dark:text-slate-400 text-xs mt-0.5">Bấm nút <strong>Chia sẻ (Share)</strong> ở góc trên phải → mục Quyền truy cập chung chọn <strong>"Bất kỳ ai có đường liên kết đều có thể xem"</strong>.</p>
+          </div>
+        </div>
+        <div class="flex gap-3">
+          <div class="w-7 h-7 rounded-full bg-brand-100 dark:bg-brand-900/40 text-brand-600 dark:text-brand-400 font-bold flex items-center justify-center shrink-0">3</div>
+          <div>
+            <h4 class="font-semibold text-slate-800 dark:text-slate-200">Sao chép & Dán vào SheetView</h4>
+            <p class="text-slate-500 dark:text-slate-400 text-xs mt-0.5">Bấm <strong>Sao chép đường liên kết</strong> rồi dán vào mục <em>Quản lý nguồn</em>. Ứng dụng sẽ tự động bóc tách dữ liệu!</p>
+          </div>
+        </div>
+      </div>
+      <div class="px-5 py-3.5 bg-slate-50 dark:bg-slate-800/50 text-right">
+        <button onclick="closeModal('guideModal')" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium">Đã hiểu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== IMAGE LIGHTBOX MODAL ==================== -->
+  <div id="imageLightbox" class="fixed inset-0 z-[70] hidden flex items-center justify-center p-3 sm:p-6">
+    <div class="fixed inset-0 bg-slate-950/90 backdrop-blur-md" onclick="closeLightbox()"></div>
+    <div class="relative z-10 max-w-4xl w-full flex flex-col items-center gap-3">
+      <div class="w-full flex items-center justify-between text-white px-1">
+        <span id="lightboxCaption" class="text-xs sm:text-sm font-medium text-slate-300 truncate pr-3">Xem hình ảnh</span>
+        <div class="flex items-center gap-2 shrink-0">
+          <a id="lightboxOriginalLink" href="#" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-medium transition-colors">
+            <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Ảnh gốc
+          </a>
+          <button onclick="closeLightbox()" class="p-2 rounded-xl bg-white/15 hover:bg-white/25 text-white transition-colors">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+      <div class="w-full flex items-center justify-center">
+        <img id="lightboxImg" src="" alt="" class="max-h-[80vh] max-w-full rounded-2xl object-contain shadow-2xl bg-slate-900/50" />
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST NOTIFICATION ==================== -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] pointer-events-none opacity-0 translate-y-4 transition-all duration-300">
+    <div class="bg-slate-900 dark:bg-white text-white dark:text-slate-900 px-4 py-2.5 rounded-full shadow-xl text-sm font-medium flex items-center gap-2">
+      <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 dark:text-emerald-600"></i>
+      <span id="toastMessage">Thông báo</span>
+    </div>
+  </div>
+
+  <!-- ==================== APPLICATION SCRIPT ==================== -->
+  <script>
+    /**
+     * SheetView - Trình xem Google Sheet Đa Năng
+     * Single-file Mobile-First WebApp
+     */
+
+    // ==================== 1. DEMO DATASETS ====================
+    const DEMO_DATASETS = {
+      'demo-products': {
+        headers: ['Tên sản phẩm', 'Danh mục', 'Giá bán', 'Trạng thái', 'Hình ảnh', 'Tồn kho', 'Mô tả ngắn', 'Liên kết'],
+        rows: [
+          ['MacBook Air M3 13"', 'Laptop', '27.990.000 ₫', 'Còn hàng', 'https://placehold.co/600x400/1e293b/ffffff?text=MacBook+Air+M3', '14', 'Chip Apple M3 8 nhân, RAM 16GB, SSD 256GB, mỏng nhẹ 1.24kg.', 'https://apple.com/vn/macbook-air/'],
+          ['iPhone 16 Pro Max', 'Điện thoại', '34.490.000 ₫', 'Bán chạy', 'https://placehold.co/600x400/4f46e5/ffffff?text=iPhone+16+Pro', '8', 'Khung Titan Sa Mạc, Camera 48MP Fusion, nút điều khiển camera mới.', 'https://apple.com/vn/iphone-16-pro/'],
+          ['Tai nghe Sony WH-1000XM5', 'Âm thanh', '7.490.000 ₫', 'Còn hàng', 'https://placehold.co/600x400/0f766e/ffffff?text=Sony+XM5', '22', 'Chống ồn chủ động hàng đầu, pin 30 giờ, kết nối đa điểm.', 'https://sony.com.vn'],
+          ['iPad Pro M4 11 inch', 'Máy tính bảng', '28.990.000 ₫', 'Sắp hết', 'https://placehold.co/600x400/334155/ffffff?text=iPad+Pro+M4', '3', 'Màn hình Ultra Retina XDR OLED siêu mỏng 5.3mm.', 'https://apple.com/vn/ipad-pro/'],
+          ['Bàn phím Keychron Q1 Pro', 'Phụ kiện', '4.250.000 ₫', 'Còn hàng', 'https://placehold.co/600x400/7c3aed/ffffff?text=Keychron+Q1', '19', 'Vỏ nhôm CNC nguyên khối, kết nối Bluetooth 5.1, Hot-swap.', 'https://keychron.com'],
+          ['Màn hình LG UltraFine 4K', 'Màn hình', '12.800.000 ₫', 'Hết hàng', 'https://placehold.co/600x400/be123c/ffffff?text=LG+4K+27%22', '0', '27 inch IPS 4K, chuẩn màu 99% sRGB, sạc ngược USB-C 90W.', 'https://lg.com/vn']
+        ]
+      },
+      'demo-contacts': {
+        headers: ['Họ và tên', 'Phòng ban', 'Chức vụ', 'Số điện thoại', 'Email', 'Trạng thái', 'Hạn công việc', 'Ghi chú'],
+        rows: [
+          ['Nguyễn Minh Quân', 'Kỹ thuật', 'Trưởng nhóm Frontend', '0901234567', 'quan.nguyen@company.vn', 'Đang thực hiện', '28/12/2026', 'Phụ trách nâng cấp giao diện mobile app quý 4.'],
+          ['Trần Thị Thu Hà', 'Kinh doanh', 'Quản lý khách hàng', '0912345678', 'ha.tran@company.vn', 'Hoàn thành', '20/12/2026', 'Đã ký hợp đồng đối tác khu vực miền Nam.'],
+          ['Lê Hoàng Nam', 'Thiết kế', 'UI/UX Designer', '0987654321', 'nam.le@company.vn', 'Chờ duyệt', '25/12/2026', 'Gửi bản thiết kế hệ thống Design System v2.'],
+          ['Phạm Ngọc Anh', 'Nhân sự', 'Chuyên viên Tuyển dụng', '0933445566', 'anh.pham@company.vn', 'Đang thực hiện', '30/12/2026', 'Phỏng vấn ứng viên Senior Backend tuần này.'],
+          ['Vũ Đức Thịnh', 'Kỹ thuật', 'DevOps Engineer', '0977889900', 'thinh.vu@company.vn', 'Khẩn cấp', '23/12/2026', 'Tối ưu hóa tốc độ tải server và backup dữ liệu tự động.'],
+          ['Đỗ Mai Linh', 'Marketing', 'Content Lead', '0944556677', 'linh.do@company.vn', 'Hoàn thành', '18/12/2026', 'Hoàn tất chiến dịch truyền thông cuối năm.']
+        ]
+      },
+      'demo-students': {
+        headers: ['Mã HS', 'Họ và tên', 'Lớp', 'Ngày sinh', 'Điểm TB', 'Xếp loại', 'SĐT Phụ huynh', 'Ghi chú'],
+        rows: [
+          ['HS001', 'Nguyễn Gia Huy', '10A1', '12/04/2011', '9.2', 'Xuất sắc', '0905112233', 'Lớp trưởng, năng nổ hoạt động phong trào.'],
+          ['HS002', 'Trần Ngọc Bảo Châu', '10A1', '25/08/2011', '8.8', 'Giỏi', '0913445566', 'Đội tuyển học sinh giỏi Tiếng Anh.'],
+          ['HS003', 'Lê Minh Khôi', '10A2', '03/11/2011', '7.6', 'Khá', '0988776655', 'Cần ôn thêm môn Vật lý.'],
+          ['HS004', 'Phạm Thảo Vy', '10A2', '19/01/2011', '8.5', 'Giỏi', '0932998877', 'Thành viên CLB Tin học.'],
+          ['HS005', 'Hoàng Đức Anh', '10A1', '30/06/2011', '6.9', 'Khá', '0971223344', 'Tiến bộ rõ rệt học kỳ II.'],
+          ['HS006', 'Võ Khánh Linh', '10A3', '14/09/2011', '9.0', 'Xuất sắc', '0945667788', 'Học đều tất cả các môn.']
+        ]
+      }
+    };
+
+    const DEFAULT_SOURCES = [
+      {
+        id: 'user-sheetview-default',
+        name: 'sheetview (Của tôi)',
+        url: 'https://docs.google.com/spreadsheets/d/1GVOhVjdSSzVP81ag_WYgRhT34QUSgjDtB6qA4yGTG_Q/edit?gid=0#gid=0',
+        sheetName: '',
+        isDemo: false,
+        config: null
+      },
+      {
+        id: 'demo-products',
+        name: 'Mẫu 1: Danh mục Sản phẩm',
+        url: 'demo://products',
+        sheetName: '',
+        isDemo: true,
+        config: null
+      },
+      {
+        id: 'demo-contacts',
+        name: 'Mẫu 2: Danh bạ & Công việc',
+        url: 'demo://contacts',
+        sheetName: '',
+        isDemo: true,
+        config: null
+      },
+      {
+        id: 'demo-students',
+        name: 'Mẫu 3: Danh sách Học sinh',
+        url: 'demo://students',
+        sheetName: '',
+        isDemo: true,
+        config: null
+      }
+    ];
+
+    // ==================== 2. STATE MANAGEMENT ====================
+    let state = {
+      sources: [],
+      activeSourceId: 'user-sheetview-default',
+      headers: [],
+      rows: [],
+      filteredRows: [],
+      colTypes: {}, // { colIndex: 'image' | 'price' | 'phone' | 'email' | 'url' | 'category' | 'date' | 'text' }
+      detectedProfile: 'general', // 'product' | 'roster' | 'general'
+      viewMode: localStorage.getItem('sheetview_viewMode') || 'card',
+      searchQuery: '',
+      activeFilterCol: -1,
+      activeFilterVal: '',
+      sortCol: -1,
+      sortDir: 'asc',
+      isLoading: false,
+      toastTimer: null
+    };
+
+    // ==================== 3. UTILITIES ====================
+    function removeVietnameseTones(str) {
+      if (!str) return '';
+      return String(str)
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+        .replace(/Đ/g, 'D')
+        .toLowerCase()
+        .trim();
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      const msgEl = document.getElementById('toastMessage');
+      msgEl.textContent = message;
+      toast.classList.remove('opacity-0', 'translate-y-4');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      if (state.toastTimer) clearTimeout(state.toastTimer);
+      state.toastTimer = setTimeout(() => {
+        toast.classList.remove('opacity-100', 'translate-y-0');
+        toast.classList.add('opacity-0', 'translate-y-4');
+      }, 2400);
+    }
+
+    function copyToClipboard(text, successMsg = 'Đã sao chép vào bộ nhớ tạm') {
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+        showToast(successMsg);
+      } catch (err) {
+        showToast('Không thể sao chép tự động');
+      }
+    }
+
+    // ==================== 4. SMART IMAGE, PRICE & PROFILE DETECTION ====================
+    function normalizeImageUrl(rawUrl) {
+      const url = String(rawUrl || '').trim();
+      if (!url) return '';
+
+      // Google Drive: /file/d/ID/view or ?id=ID
+      const driveFileMatch = url.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i);
+      if (driveFileMatch) {
+        return `https://lh3.googleusercontent.com/d/${driveFileMatch[1]}=w1200`;
+      }
+      const driveIdMatch = url.match(/drive\.google\.com\/(?:open|uc)\?.*id=([a-zA-Z0-9_-]+)/i);
+      if (driveIdMatch) {
+        return `https://lh3.googleusercontent.com/d/${driveIdMatch[1]}=w1200`;
+      }
+      // Dropbox share link -> direct raw
+      if (/dropbox\.com\/s\//i.test(url)) {
+        return url.replace('www.dropbox.com', 'dl.dropboxusercontent.com').replace(/[?&]dl=0/, '');
+      }
+      return url;
+    }
+
+    function isLikelyImageUrl(url, headerName = '') {
+      const u = String(url || '').trim();
+      if (!/^https?:\/\//i.test(u)) return false;
+
+      // Direct image file extension
+      if (/\.(jpe?g|png|gif|webp|avif|svg|bmp|ico)(\?.*)?$/i.test(u)) return true;
+
+      // Well-known image hosting / CDN patterns
+      if (/(placehold\.co|placeholder\.com|images\.unsplash\.com|lh3\.googleusercontent\.com|drive\.google\.com\/file\/d\/|drive\.google\.com\/uc\?|drive\.google\.com\/open\?id=|i\.imgur\.com|imgur\.com\/[a-zA-Z0-9]+|res\.cloudinary\.com|scontent\.|fbcdn\.net|picsum\.photos|firebasestorage\.googleapis\.com|imgbb\.com|i\.ibb\.co)/i.test(u)) {
+        return true;
+      }
+
+      // If column header explicitly indicates an image/photo/avatar/logo
+      if (headerName) {
+        const h = removeVietnameseTones(headerName);
+        if (/(hinh|anh|image|img|photo|avatar|logo|poster|banner|pic|thumbnail|thumb)/.test(h)) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    /**
+     * Extract one or multiple image URLs from a single cell value
+     * Returns array of { raw, src }
+     */
+    function extractImageUrls(val, headerName = '') {
+      if (!val) return [];
+      const text = String(val).trim();
+      if (!text.includes('http://') && !text.includes('https://')) return [];
+
+      // Split by newlines, commas, semicolons, or whitespace
+      const tokens = text.split(/[\n,;]+|\s+/).map(t => t.trim()).filter(Boolean);
+      const found = [];
+      for (const token of tokens) {
+        if (/^https?:\/\//i.test(token) && isLikelyImageUrl(token, headerName)) {
+          found.push({ raw: token, src: normalizeImageUrl(token) });
+        }
+      }
+      return found;
+    }
+
+    function isPriceColumn(header, vals) {
+      const h = removeVietnameseTones(header);
+      if (/(don gia|gia ban|gia goc|thanh tien|tong tien|gia|tien|phi|luong|doanh thu|price|cost|amount|vnd)/.test(h)) return true;
+      return vals.some(v => /(₫|vnd|đ)$/i.test(String(v).trim()));
+    }
+
+    function formatPrice(val) {
+      if (val === null || val === undefined || val === '') return '';
+      const s = String(val).trim();
+      // If already formatted with currency symbol, return as is
+      if (/(₫|vnd|đ|\$|€)/i.test(s)) return s;
+      // If pure numeric string, format as VND
+      const cleaned = s.replace(/[,\s]/g, '');
+      if (/^\d+(\.\d+)?$/.test(cleaned)) {
+        const num = Number(cleaned);
+        if (!isNaN(num)) {
+          return num.toLocaleString('vi-VN') + ' ₫';
+        }
+      }
+      return s;
+    }
+
+    function getPriceColIndices(headers, colTypes) {
+      const indices = [];
+      headers.forEach((_, idx) => {
+        if (colTypes[idx] === 'price') indices.push(idx);
+      });
+      return indices;
+    }
+
+    function detectColumnTypes(headers, rows) {
+      const types = {};
+      const sampleCount = Math.min(rows.length, 30);
+
+      headers.forEach((header, colIdx) => {
+        const vals = [];
+        for (let r = 0; r < sampleCount; r++) {
+          const v = (rows[r] && rows[r][colIdx] !== undefined) ? String(rows[r][colIdx]).trim() : '';
+          if (v) vals.push(v);
+        }
+
+        const normH = removeVietnameseTones(header);
+
+        // 1. Image column
+        const imgHits = vals.filter(v => extractImageUrls(v, header).length > 0).length;
+        if (imgHits > 0 && imgHits >= Math.ceil(vals.length * 0.4)) {
+          types[colIdx] = 'image';
+          return;
+        }
+        if (/(hinh|anh|image|img|photo|avatar|logo|poster|banner)/.test(normH) && vals.some(v => /^https?:\/\//i.test(v))) {
+          types[colIdx] = 'image';
+          return;
+        }
+
+        // 2. Price / Money column
+        if (isPriceColumn(header, vals)) {
+          types[colIdx] = 'price';
+          return;
+        }
+
+        // 3. Phone column
+        const phoneHits = vals.filter(v => /^(\+84|84|0)\d{8,10}$/.test(v.replace(/[\s.-]/g, ''))).length;
+        if ((/(sdt|dien thoai|phone|tel|hotline|zalo|lien he)/.test(normH) && phoneHits > 0) || (vals.length > 0 && phoneHits >= Math.ceil(vals.length * 0.6))) {
+          types[colIdx] = 'phone';
+          return;
+        }
+
+        // 4. Email column
+        const emailHits = vals.filter(v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)).length;
+        if (vals.length > 0 && emailHits >= Math.ceil(vals.length * 0.6)) {
+          types[colIdx] = 'email';
+          return;
+        }
+
+        // 5. URL column
+        const urlHits = vals.filter(v => /^https?:\/\//i.test(v)).length;
+        if (vals.length > 0 && urlHits >= Math.ceil(vals.length * 0.5)) {
+          types[colIdx] = 'url';
+          return;
+        }
+
+        // 6. Category / Status / Badge column (few unique short values)
+        const uniqueVals = new Set(vals);
+        const avgLen = vals.length > 0 ? vals.reduce((acc, v) => acc + v.length, 0) / vals.length : 0;
+        if (
+          /(trang thai|status|danh muc|category|loai|xep loai|nhom|phong ban|lop|tinh trang|ket qua|hang)/.test(normH) ||
+          (rows.length >= 4 && uniqueVals.size >= 2 && uniqueVals.size <= Math.min(8, Math.floor(rows.length * 0.6)) && avgLen <= 22)
+        ) {
+          types[colIdx] = 'category';
+          return;
+        }
+
+        types[colIdx] = 'text';
+      });
+
+      return types;
+    }
+
+    /**
+     * Automatically detect whether the sheet is a Product Storefront, a Student/People Roster, or General
+     */
+    function detectSheetProfile(headers, colTypes, rows) {
+      const normHeaders = headers.map(h => removeVietnameseTones(h));
+      const allHeaderText = normHeaders.join(' | ');
+
+      const hasPriceCol = headers.some((_, i) => colTypes[i] === 'price');
+      const hasImageCol = headers.some((_, i) => colTypes[i] === 'image');
+
+      const isStudentOrRoster = /(hoc sinh|sinh vien|ma hs|mssv|msv|ho ten|ho va ten|lop|ngay sinh|phu huynh|diem|xep loai|nhan vien|chuc vu|phong ban|student|class|roster)/.test(allHeaderText);
+      const isProductTitle = /(san pham|ten sp|ma sp|mat hang|hang hoa|mon an|thuc don|menu|product|item|sku|ton kho|kho|danh muc|don gia|gia ban|thanh tien)/.test(allHeaderText);
+
+      // Priority 1: Has price/money column AND (product-like title/columns OR images, and not a student roster)
+      if (hasPriceCol && (isProductTitle || hasImageCol || !isStudentOrRoster)) {
+        return 'product';
+      }
+
+      // Priority 2: Student list / Directory / Simple ID+Name list
+      if (isStudentOrRoster) {
+        return 'roster';
+      }
+
+      // Simple 2-3 column list without images/prices -> clean list view
+      if (headers.length <= 3 && !hasImageCol && !hasPriceCol) {
+        return 'roster';
+      }
+
+      return 'general';
+    }
+
+    function getAutoConfig(headers, colTypes) {
+      let titleCol = 0;
+      let subtitleCol = headers.length > 1 ? 1 : -1;
+      let imageCol = -1;
+      let badgeCol = -1;
+
+      const normHeaders = headers.map(h => removeVietnameseTones(h));
+
+      // Prefer explicit Name / Title / Product Name column as titleCol
+      const preferredTitleIdx = normHeaders.findIndex((h, i) =>
+        colTypes[i] !== 'image' && /(ten san pham|ho va ten|ho ten|ten|tieu de|san pham|mon|title|name|product)/.test(h)
+      );
+      if (preferredTitleIdx !== -1) {
+        titleCol = preferredTitleIdx;
+      }
+
+      // Find image & badge
+      for (let i = 0; i < headers.length; i++) {
+        if (colTypes[i] === 'image' && imageCol === -1) imageCol = i;
+        if (colTypes[i] === 'category' && badgeCol === -1) badgeCol = i;
+      }
+
+      // Prefer status/rank column as badge if multiple categories exist
+      const preferredBadgeIdx = normHeaders.findIndex((h, i) =>
+        colTypes[i] === 'category' && /(trang thai|status|xep loai|tinh trang|ket qua)/.test(h)
+      );
+      if (preferredBadgeIdx !== -1) {
+        badgeCol = preferredBadgeIdx;
+      }
+
+      // Avoid titleCol being imageCol
+      if (titleCol === imageCol && headers.length > 1) {
+        titleCol = headers.findIndex((_, i) => i !== imageCol);
+      }
+
+      // Pick good subtitleCol (e.g., Lớp, Danh mục, Mã HS, Chức vụ)
+      const preferredSubIdx = normHeaders.findIndex((h, i) =>
+        i !== titleCol && i !== imageCol && i !== badgeCol && colTypes[i] !== 'price' &&
+        /(lop|danh muc|chuc vu|phong ban|ma hs|ma sp|mssv|ngay sinh|mo ta|category|class|role)/.test(h)
+      );
+      if (preferredSubIdx !== -1) {
+        subtitleCol = preferredSubIdx;
+      } else if (subtitleCol === titleCol || subtitleCol === imageCol || subtitleCol === badgeCol) {
+        subtitleCol = headers.findIndex((_, i) => i !== titleCol && i !== imageCol && i !== badgeCol);
+      }
+
+      return {
+        titleCol,
+        subtitleCol,
+        imageCol,
+        badgeCol,
+        hiddenCols: []
+      };
+    }
+
+    /**
+     * Find the best thumbnail image for a row (checking configured imageCol first, then any cell with an image link)
+     */
+    function getRowThumbnail(row, cfg) {
+      if (cfg.imageCol >= 0 && row[cfg.imageCol]) {
+        const imgs = extractImageUrls(row[cfg.imageCol], state.headers[cfg.imageCol]);
+        if (imgs.length > 0) return imgs[0];
+      }
+      for (let i = 0; i < state.headers.length; i++) {
+        if (row[i]) {
+          const imgs = extractImageUrls(row[i], state.headers[i]);
+          if (imgs.length > 0) return imgs[0];
+        }
+      }
+      return null;
+    }
+
+    function getBadgeClasses(val) {
+      const v = removeVietnameseTones(val);
+      if (/(con hang|hoan thanh|xuat sac|gioi|da duyet|active|done|ok|ban chay)/.test(v)) {
+        return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300';
+      }
+      if (/(het hang|khan cap|huy|yeu|kem|loi|error|cancel|overdue)/.test(v)) {
+        return 'bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300';
+      }
+      if (/(sap het|cho duyet|dang thuc hien|kha|trung binh|pending|warning)/.test(v)) {
+        return 'bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300';
+      }
+      return 'bg-brand-100 text-brand-700 dark:bg-brand-900/50 dark:text-brand-300';
+    }
+
+    // ==================== 5. GOOGLE SHEETS LOADER (JSONP + CSV FALLBACK) ====================
+    function parseGoogleSheetUrl(url) {
+      const trimmed = String(url || '').trim();
+      const idMatch = trimmed.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+      if (idMatch) {
+        const gidMatch = trimmed.match(/[#&?]gid=([0-9]+)/);
+        return {
+          type: 'gsheet',
+          sheetId: idMatch[1],
+          gid: gidMatch ? gidMatch[1] : '0'
+        };
+      }
+      if (/output=csv|\.csv(\?|$)/i.test(trimmed)) {
+        return { type: 'csv', url: trimmed };
+      }
+      return { type: 'unknown', url: trimmed };
+    }
+
+    function fetchGoogleSheetJSONP(sheetId, gid, sheetName) {
+      return new Promise((resolve, reject) => {
+        const cbName = '__sheetview_cb_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+        const script = document.createElement('script');
+        let settled = false;
+
+        const cleanup = () => {
+          settled = true;
+          if (script.parentNode) script.parentNode.removeChild(script);
+          try { delete window[cbName]; } catch (_) { window[cbName] = undefined; }
+        };
+
+        const timeout = setTimeout(() => {
+          if (!settled) {
+            cleanup();
+            reject(new Error('Hết thời gian kết nối. Vui lòng kiểm tra file Google Sheet đã bật quyền chia sẻ công khai chưa.'));
+          }
+        }, 12000);
+
+        window[cbName] = (response) => {
+          clearTimeout(timeout);
+          cleanup();
+          if (!response || response.status === 'error' || !response.table) {
+            reject(new Error('Không thể đọc dữ liệu từ Google Sheet (có thể file đang để chế độ riêng tư).'));
+            return;
+          }
+          const table = response.table;
+          const cols = table.cols || [];
+          const rowsRaw = table.rows || [];
+
+          let headers = cols.map((c, idx) => (c.label || '').trim() || `Cột ${idx + 1}`);
+          let dataRows = rowsRaw.map(r => {
+            const cells = r.c || [];
+            return headers.map((_, idx) => {
+              const cell = cells[idx];
+              if (!cell || cell.v === null || cell.v === undefined) return '';
+              return (cell.f !== undefined && cell.f !== null) ? String(cell.f).trim() : String(cell.v).trim();
+            });
+          });
+
+          // If Google Visualization API didn't parse Row 1 as labels (all empty), promote first data row to headers
+          const hasRealLabels = cols.some(c => c.label && c.label.trim() !== '');
+          if (!hasRealLabels && dataRows.length > 0) {
+            headers = dataRows[0].map((v, idx) => v || `Cột ${idx + 1}`);
+            dataRows = dataRows.slice(1);
+          }
+
+          // Filter out completely empty rows
+          dataRows = dataRows.filter(row => row.some(cell => cell !== ''));
+          resolve({ headers, rows: dataRows });
+        };
+
+        script.onerror = () => {
+          clearTimeout(timeout);
+          cleanup();
+          reject(new Error('Không thể truy cập Google Sheet. Hãy đảm bảo file đã bật quyền "Bất kỳ ai có đường liên kết đều có thể xem".'));
+        };
+
+        let url = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=responseHandler:${cbName}`;
+        if (sheetName && sheetName.trim()) {
+          url += `&sheet=${encodeURIComponent(sheetName.trim())}`;
+        } else if (gid !== undefined && gid !== null && gid !== '') {
+          url += `&gid=${encodeURIComponent(gid)}`;
+        }
+        script.src = url;
+        document.head.appendChild(script);
+      });
+    }
+
+    function parseCSV(text) {
+      const rows = [];
+      let currentRow = [];
+      let currentVal = '';
+      let inQuotes = false;
+
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        const next = text[i + 1];
+        if (inQuotes) {
+          if (ch === '"' && next === '"') {
+            currentVal += '"';
+            i++;
+          } else if (ch === '"') {
+            inQuotes = false;
+          } else {
+            currentVal += ch;
+          }
+        } else {
+          if (ch === '"') {
+            inQuotes = true;
+          } else if (ch === ',') {
+            currentRow.push(currentVal.trim());
+            currentVal = '';
+          } else if (ch === '\r' && next === '\n') {
+            currentRow.push(currentVal.trim());
+            rows.push(currentRow);
+            currentRow = [];
+            currentVal = '';
+            i++;
+          } else if (ch === '\n' || ch === '\r') {
+            currentRow.push(currentVal.trim());
+            rows.push(currentRow);
+            currentRow = [];
+            currentVal = '';
+          } else {
+            currentVal += ch;
+          }
+        }
+      }
+      if (currentVal.length > 0 || currentRow.length > 0) {
+        currentRow.push(currentVal.trim());
+        rows.push(currentRow);
+      }
+
+      const cleaned = rows.filter(r => r.some(cell => cell !== ''));
+      if (cleaned.length === 0) return { headers: [], rows: [] };
+      const headers = cleaned[0].map((h, idx) => h || `Cột ${idx + 1}`);
+      const dataRows = cleaned.slice(1).map(r => headers.map((_, idx) => r[idx] || ''));
+      return { headers, rows: dataRows };
+    }
+
+    async function fetchGoogleSheetCSVFallback(csvUrl) {
+      try {
+        const res = await fetch(csvUrl);
+        if (!res.ok) {
+          throw new Error(`Máy chủ trả về mã lỗi ${res.status}.`);
+        }
+        const text = await res.text();
+        if (/<!doctype html|<html/i.test(text.slice(0, 200))) {
+          throw new Error('Link trả về trang đăng nhập thay vì dữ liệu CSV. Vui lòng bật quyền chia sẻ công khai.');
+        }
+        return parseCSV(text);
+      } catch (err) {
+        throw new Error(err && err.message && !/Failed to fetch/i.test(err.message)
+          ? err.message
+          : 'Không thể tải dữ liệu CSV do bị chặn CORS hoặc mất kết nối mạng.');
+      }
+    }
+
+    // ==================== 6. STORAGE & SOURCE MANAGEMENT ====================
+    function saveSourcesToStorage() {
+      try {
+        localStorage.setItem('sheetview_sources', JSON.stringify(state.sources));
+        localStorage.setItem('sheetview_activeSourceId', state.activeSourceId);
+      } catch (e) {
+        // Ignore storage quota errors
+      }
+    }
+
+    function loadSourcesFromStorage() {
+      try {
+        const saved = localStorage.getItem('sheetview_sources');
+        if (saved) {
+          state.sources = JSON.parse(saved);
+          let changed = false;
+          if (!state.sources.some(s => s.id === 'user-sheetview-default')) {
+            state.sources.unshift(JSON.parse(JSON.stringify(DEFAULT_SOURCES[0])));
+            state.activeSourceId = 'user-sheetview-default';
+            changed = true;
+          }
+          if (!state.sources.some(s => s.id === 'demo-students')) {
+            state.sources.push(JSON.parse(JSON.stringify(DEFAULT_SOURCES[3])));
+            changed = true;
+          }
+          if (changed) saveSourcesToStorage();
+        } else {
+          state.sources = JSON.parse(JSON.stringify(DEFAULT_SOURCES));
+          saveSourcesToStorage();
+        }
+        const savedActive = localStorage.getItem('sheetview_activeSourceId');
+        if (savedActive && state.sources.some(s => s.id === savedActive)) {
+          state.activeSourceId = savedActive;
+        } else if (state.sources.length > 0) {
+          state.activeSourceId = state.sources[0].id;
+        }
+      } catch (e) {
+        state.sources = JSON.parse(JSON.stringify(DEFAULT_SOURCES));
+      }
+    }
+
+    function getActiveSource() {
+      return state.sources.find(s => s.id === state.activeSourceId) || state.sources[0];
+    }
+
+    // ==================== 7. LOAD & PROCESS DATA ====================
+    async function loadActiveSourceData() {
+      const source = getActiveSource();
+      if (!source) return;
+
+      document.getElementById('currentSourceName').textContent = source.name;
+      document.getElementById('loadingState').classList.remove('hidden');
+      document.getElementById('errorState').classList.add('hidden');
+      document.getElementById('emptyState').classList.add('hidden');
+      document.getElementById('dataContainer').innerHTML = '';
+
+      const iconRefresh = document.getElementById('iconRefresh');
+      if (iconRefresh) iconRefresh.classList.add('animate-spin');
+      state.isLoading = true;
+
+      try {
+        let headers = [];
+        let rows = [];
+
+        if (source.isDemo && DEMO_DATASETS[source.id]) {
+          await new Promise(r => setTimeout(r, 220));
+          headers = [...DEMO_DATASETS[source.id].headers];
+          rows = DEMO_DATASETS[source.id].rows.map(r => [...r]);
+        } else {
+          const parsed = parseGoogleSheetUrl(source.url);
+          if (parsed.type === 'gsheet') {
+            const res = await fetchGoogleSheetJSONP(parsed.sheetId, parsed.gid, source.sheetName);
+            headers = res.headers;
+            rows = res.rows;
+          } else if (parsed.type === 'csv') {
+            const res = await fetchGoogleSheetCSVFallback(parsed.url);
+            headers = res.headers;
+            rows = res.rows;
+          } else {
+            throw new Error('Đường dẫn không đúng định dạng Google Sheet hoặc CSV.');
+          }
+        }
+
+        if (headers.length === 0) {
+          throw new Error('Trang tính hiện đang trống hoặc chưa có dòng tiêu đề.');
+        }
+
+        state.headers = headers;
+        state.rows = rows;
+        state.colTypes = detectColumnTypes(headers, rows);
+        state.detectedProfile = detectSheetProfile(headers, state.colTypes, rows);
+
+        // Initialize config if not set or column count changed
+        if (!source.config || source.config.titleCol >= headers.length) {
+          source.config = getAutoConfig(headers, state.colTypes);
+          saveSourcesToStorage();
+        }
+
+        // Auto-select best layout based on sheet content unless user manually picked one for this source
+        if (source.preferredView) {
+          state.viewMode = source.preferredView;
+        } else if (state.detectedProfile === 'product') {
+          state.viewMode = 'product';
+        } else if (state.detectedProfile === 'roster') {
+          state.viewMode = 'compact';
+        } else {
+          state.viewMode = 'card';
+        }
+
+        // Reset search/filter/sort on source switch
+        state.searchQuery = '';
+        state.activeFilterCol = -1;
+        state.activeFilterVal = '';
+        state.sortCol = -1;
+        state.sortDir = 'asc';
+        document.getElementById('searchInput').value = '';
+        document.getElementById('btnClearSearch').classList.add('hidden');
+
+        renderFilterChips();
+        renderSortOptions();
+        applyFiltersAndRender();
+
+        const now = new Date();
+        const timeStr = now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        document.getElementById('lastUpdatedText').textContent = `${source.isDemo ? 'Dữ liệu mẫu' : 'Đã đồng bộ'} • ${timeStr}`;
+      } catch (err) {
+        document.getElementById('errorMessage').textContent = err.message || 'Không thể tải dữ liệu từ nguồn này.';
+        const openLink = document.getElementById('btnOpenOriginalSheet');
+        if (source.url && /^https?:\/\//i.test(source.url)) {
+          openLink.href = source.url;
+          openLink.classList.remove('hidden');
+        } else {
+          openLink.classList.add('hidden');
+        }
+        document.getElementById('errorState').classList.remove('hidden');
+        document.getElementById('lastUpdatedText').textContent = 'Chưa kết nối được';
+        document.getElementById('statFiltered').textContent = '0';
+        document.getElementById('statTotal').textContent = '0';
+        document.getElementById('filterChips').innerHTML = '';
+        document.getElementById('autoProfileBadge').classList.add('hidden');
+      } finally {
+        state.isLoading = false;
+        document.getElementById('loadingState').classList.add('hidden');
+        if (iconRefresh) iconRefresh.classList.remove('animate-spin');
+        lucide.createIcons();
+      }
+    }
+
+    // ==================== 8. FILTERS, SORT & VIEW UI ====================
+    function renderFilterChips() {
+      const container = document.getElementById('filterChips');
+      // Pick first category column (prefer badgeCol if category)
+      const cfg = getActiveSource().config;
+      let filterCol = -1;
+      if (cfg && cfg.badgeCol >= 0 && state.colTypes[cfg.badgeCol] === 'category') {
+        filterCol = cfg.badgeCol;
+      } else {
+        filterCol = state.headers.findIndex((_, i) => state.colTypes[i] === 'category');
+      }
+
+      if (filterCol === -1) {
+        container.innerHTML = '';
+        return;
+      }
+
+      const uniqueVals = [...new Set(state.rows.map(r => (r[filterCol] || '').trim()).filter(Boolean))];
+      if (uniqueVals.length < 2) {
+        container.innerHTML = '';
+        return;
+      }
+
+      state.activeFilterCol = filterCol;
+
+      const allActive = state.activeFilterVal === '';
+      let html = `
+        <button onclick="setFilterValue('')" class="px-3 py-1 rounded-full text-xs font-medium whitespace-nowrap transition-all ${allActive ? 'bg-brand-600 text-white shadow-sm' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}">
+          Tất cả
+        </button>
+      `;
+
+      uniqueVals.forEach(val => {
+        const isActive = state.activeFilterVal === val;
+        const safeVal = escapeHtml(val).replace(/'/g, "\\'");
+        html += `
+          <button onclick="setFilterValue('${safeVal}')" class="px-3 py-1 rounded-full text-xs font-medium whitespace-nowrap transition-all ${isActive ? 'bg-brand-600 text-white shadow-sm' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}">
+            ${escapeHtml(val)}
+          </button>
+        `;
+      });
+
+      container.innerHTML = html;
+    }
+
+    function setFilterValue(val) {
+      state.activeFilterVal = val;
+      renderFilterChips();
+      applyFiltersAndRender();
+    }
+
+    function renderSortOptions() {
+      const select = document.getElementById('sortSelect');
+      let html = '<option value="">Sắp xếp</option>';
+      state.headers.forEach((h, idx) => {
+        if (state.colTypes[idx] === 'image') return;
+        html += `<option value="${idx}:asc">${escapeHtml(h)} (A → Z / Thấp → Cao)</option>`;
+        html += `<option value="${idx}:desc">${escapeHtml(h)} (Z → A / Cao → Thấp)</option>`;
+      });
+      select.innerHTML = html;
+      select.value = '';
+    }
+
+    function updateViewButtonsUI() {
+      document.querySelectorAll('.view-btn').forEach(btn => {
+        const isActive = btn.dataset.view === state.viewMode;
+        if (isActive) {
+          btn.classList.add('bg-white', 'dark:bg-slate-700', 'text-brand-600', 'dark:text-brand-400', 'shadow-sm');
+          btn.classList.remove('text-slate-500', 'dark:text-slate-400');
+        } else {
+          btn.classList.remove('bg-white', 'dark:bg-slate-700', 'text-brand-600', 'dark:text-brand-400', 'shadow-sm');
+          btn.classList.add('text-slate-500', 'dark:text-slate-400');
+        }
+      });
+    }
+
+    function applyFiltersAndRender() {
+      const q = removeVietnameseTones(state.searchQuery);
+      let result = state.rows.map((row, idx) => ({ row, originalIndex: idx }));
+
+      // Filter by chip
+      if (state.activeFilterCol >= 0 && state.activeFilterVal) {
+        result = result.filter(item => (item.row[state.activeFilterCol] || '').trim() === state.activeFilterVal);
+      }
+
+      // Filter by search query
+      if (q) {
+        result = result.filter(item => item.row.some(cell => removeVietnameseTones(cell).includes(q)));
+      }
+
+      // Sort
+      if (state.sortCol >= 0) {
+        const col = state.sortCol;
+        const dir = state.sortDir === 'desc' ? -1 : 1;
+        result.sort((a, b) => {
+          const va = (a.row[col] || '').trim();
+          const vb = (b.row[col] || '').trim();
+          const na = parseFloat(va.replace(/[^\d.-]/g, ''));
+          const nb = parseFloat(vb.replace(/[^\d.-]/g, ''));
+          if (!isNaN(na) && !isNaN(nb) && /\d/.test(va) && /\d/.test(vb)) {
+            return (na - nb) * dir;
+          }
+          return va.localeCompare(vb, 'vi', { numeric: true }) * dir;
+        });
+      }
+
+      state.filteredRows = result;
+
+      // Update stats & filter badges
+      document.getElementById('statFiltered').textContent = result.length;
+      document.getElementById('statTotal').textContent = state.rows.length;
+
+      const hasActiveFilter = Boolean(state.searchQuery || state.activeFilterVal || state.sortCol >= 0);
+      const resetBtn = document.getElementById('btnResetFilters');
+      const filterBadge = document.getElementById('activeFilterBadge');
+      if (hasActiveFilter) {
+        resetBtn.classList.remove('hidden');
+      } else {
+        resetBtn.classList.add('hidden');
+      }
+
+      if (state.activeFilterVal) {
+        filterBadge.textContent = `Lọc: ${state.activeFilterVal}`;
+        filterBadge.classList.remove('hidden');
+      } else {
+        filterBadge.classList.add('hidden');
+      }
+
+      const emptyState = document.getElementById('emptyState');
+      const dataContainer = document.getElementById('dataContainer');
+
+      if (result.length === 0) {
+        dataContainer.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        updateViewButtonsUI();
+        lucide.createIcons();
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      updateViewButtonsUI();
+
+      // Update auto-profile badge
+      const profileBadge = document.getElementById('autoProfileBadge');
+      if (state.detectedProfile === 'product') {
+        profileBadge.innerHTML = '<i data-lucide="shopping-bag" class="w-3 h-3 text-rose-500"></i> Chế độ Sản phẩm';
+        profileBadge.classList.remove('hidden');
+      } else if (state.detectedProfile === 'roster') {
+        profileBadge.innerHTML = '<i data-lucide="users" class="w-3 h-3 text-brand-500"></i> Chế độ Danh sách';
+        profileBadge.classList.remove('hidden');
+      } else {
+        profileBadge.classList.add('hidden');
+      }
+
+      if (state.viewMode === 'product') {
+        renderProductView(result);
+      } else if (state.viewMode === 'card') {
+        renderCardView(result);
+      } else if (state.viewMode === 'compact' || state.viewMode === 'grid') {
+        renderCompactListView(result);
+      } else {
+        renderTableView(result);
+      }
+
+      lucide.createIcons();
+    }
+
+    // ==================== 9. RENDER VIEWS ====================
+
+    // --- PRODUCT STOREFRONT VIEW (E-commerce / Menu / Catalog WebApp) ---
+    function renderProductView(items) {
+      const cfg = getActiveSource().config;
+      const container = document.getElementById('dataContainer');
+      const priceCols = getPriceColIndices(state.headers, state.colTypes);
+      const primaryPriceCol = priceCols.length > 0 ? priceCols[0] : -1;
+      const secondaryPriceCol = priceCols.length > 1 ? priceCols[1] : -1;
+
+      const html = items.map(({ row, originalIndex }) => {
+        const rawTitle = row[cfg.titleCol] || `Sản phẩm #${originalIndex + 1}`;
+        const title = extractImageUrls(rawTitle, state.headers[cfg.titleCol]).length > 0 ? `Sản phẩm #${originalIndex + 1}` : rawTitle;
+        const thumb = getRowThumbnail(row, cfg);
+        const imgUrl = thumb ? thumb.src : '';
+        const badge = cfg.badgeCol >= 0 ? (row[cfg.badgeCol] || '') : '';
+
+        const primaryPrice = primaryPriceCol >= 0 && row[primaryPriceCol] ? formatPrice(row[primaryPriceCol]) : '';
+        const secondaryPrice = secondaryPriceCol >= 0 && row[secondaryPriceCol] ? formatPrice(row[secondaryPriceCol]) : '';
+
+        let metaText = '';
+        if (cfg.subtitleCol >= 0 && cfg.subtitleCol !== primaryPriceCol && cfg.subtitleCol !== secondaryPriceCol && row[cfg.subtitleCol]) {
+          const rawSub = row[cfg.subtitleCol];
+          if (extractImageUrls(rawSub, state.headers[cfg.subtitleCol]).length === 0) {
+            metaText = rawSub;
+          }
+        }
+
+        let stockText = '';
+        const stockIdx = state.headers.findIndex((h, i) =>
+          i !== cfg.titleCol && i !== primaryPriceCol && /(ton kho|so luong|sl|stock|qty|don vi|dvt)/.test(removeVietnameseTones(h))
+        );
+        if (stockIdx !== -1 && row[stockIdx]) {
+          stockText = `${state.headers[stockIdx]}: ${row[stockIdx]}`;
+        }
+
+        return `
+          <div onclick="openDetail(${originalIndex})" class="group bg-white dark:bg-slate-900 rounded-2xl overflow-hidden border border-slate-200/80 dark:border-slate-800 hover:border-brand-400 dark:hover:border-brand-500 shadow-sm hover:shadow-lg transition-all cursor-pointer active:scale-[0.98] flex flex-col">
+            <!-- Product Image Area -->
+            <div class="relative aspect-[4/3] bg-slate-100 dark:bg-slate-800/80 overflow-hidden">
+              ${imgUrl ? `
+                <img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(title)}" loading="lazy" onerror="this.src='https://placehold.co/400x300/e2e8f0/64748b?text=San+Pham'" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                <button type="button" onclick="event.stopPropagation(); openLightbox('${escapeHtml(imgUrl).replace(/'/g, "\\'")}', '${escapeHtml(title).replace(/'/g, "\\'")}', '${escapeHtml(thumb.raw).replace(/'/g, "\\'")}')" title="Phóng to ảnh" class="absolute bottom-2 right-2 p-1.5 rounded-lg bg-slate-950/55 hover:bg-slate-950/80 text-white backdrop-blur-sm transition-colors">
+                  <i data-lucide="zoom-in" class="w-3.5 h-3.5"></i>
+                </button>
+              ` : `
+                <div class="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200/70 dark:from-slate-800 dark:to-slate-900 text-slate-400 dark:text-slate-600 p-4 text-center">
+                  <i data-lucide="package" class="w-9 h-9 mb-1 opacity-60"></i>
+                  <span class="text-[11px] font-medium line-clamp-1">${escapeHtml(metaText || 'Sản phẩm')}</span>
+                </div>
+              `}
+              ${badge ? `
+                <span class="absolute top-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-semibold shadow-sm backdrop-blur-sm ${getBadgeClasses(badge)}">${escapeHtml(badge)}</span>
+              ` : ''}
+            </div>
+
+            <!-- Product Info Area -->
+            <div class="p-3 sm:p-3.5 flex-1 flex flex-col justify-between gap-2">
+              <div>
+                ${metaText ? `<p class="text-[11px] font-medium text-brand-600 dark:text-brand-400 truncate mb-0.5">${escapeHtml(metaText)}</p>` : ''}
+                <h3 class="font-semibold text-xs sm:text-sm text-slate-900 dark:text-white leading-snug line-clamp-2 group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors">${escapeHtml(title)}</h3>
+              </div>
+
+              <div class="pt-1.5 border-t border-slate-100 dark:border-slate-800/80 space-y-1">
+                ${primaryPrice ? `
+                  <div class="flex items-baseline justify-between gap-1 flex-wrap">
+                    <span class="text-sm sm:text-base font-bold text-rose-600 dark:text-rose-400 tracking-tight">${escapeHtml(primaryPrice)}</span>
+                    ${secondaryPrice ? `<span class="text-[11px] text-slate-400 dark:text-slate-500 truncate">${escapeHtml(secondaryPrice)}</span>` : ''}
+                  </div>
+                ` : ''}
+                ${stockText ? `<p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(stockText)}</p>` : ''}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      container.innerHTML = `<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">${html}</div>`;
+    }
+
+    // --- CARD VIEW (Rich Multi-Purpose Cards) ---
+    function renderCardView(items) {
+      const cfg = getActiveSource().config;
+      const container = document.getElementById('dataContainer');
+
+      const html = items.map(({ row, originalIndex }) => {
+        const rawTitle = row[cfg.titleCol] || '(Không có tiêu đề)';
+        const title = extractImageUrls(rawTitle, state.headers[cfg.titleCol]).length > 0 ? `Mục #${originalIndex + 1}` : rawTitle;
+        const rawSub = cfg.subtitleCol >= 0 ? (row[cfg.subtitleCol] || '') : '';
+        const subtitle = (cfg.subtitleCol >= 0 && extractImageUrls(rawSub, state.headers[cfg.subtitleCol]).length > 0)
+          ? ''
+          : ((cfg.subtitleCol >= 0 && state.colTypes[cfg.subtitleCol] === 'price') ? formatPrice(rawSub) : rawSub);
+        const thumb = getRowThumbnail(row, cfg);
+        const imgUrl = thumb ? thumb.src : '';
+        const badge = cfg.badgeCol >= 0 ? (row[cfg.badgeCol] || '') : '';
+
+        // Show up to 3 additional fields
+        const extraFields = [];
+        for (let i = 0; i < state.headers.length; i++) {
+          if (i === cfg.titleCol || i === cfg.subtitleCol || i === cfg.imageCol || i === cfg.badgeCol) continue;
+          if (cfg.hiddenCols.includes(i) || !row[i]) continue;
+          const imgs = extractImageUrls(row[i], state.headers[i]);
+          if (imgs.length > 0) continue;
+          const valStr = state.colTypes[i] === 'price' ? formatPrice(row[i]) : row[i];
+          const isPrice = state.colTypes[i] === 'price';
+          extraFields.push({ label: state.headers[i], val: valStr, isPrice });
+          if (extraFields.length >= 3) break;
+        }
+
+        return `
+          <div onclick="openDetail(${originalIndex})" class="group bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 hover:border-brand-400 dark:hover:border-brand-500 shadow-sm hover:shadow-md transition-all cursor-pointer active:scale-[0.99] flex flex-col justify-between gap-3">
+            <div class="flex items-start gap-3.5">
+              ${imgUrl ? `
+                <img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(title)}" loading="lazy" onclick="event.stopPropagation(); openLightbox('${escapeHtml(imgUrl).replace(/'/g, "\\'")}', '${escapeHtml(title).replace(/'/g, "\\'")}', '${escapeHtml(thumb.raw).replace(/'/g, "\\'")}')" onerror="this.src='https://placehold.co/120x120/e2e8f0/64748b?text=Img'" class="w-16 h-16 rounded-xl object-cover bg-slate-100 dark:bg-slate-800 shrink-0 border border-slate-100 dark:border-slate-800" />
+              ` : ''}
+              <div class="min-w-0 flex-1">
+                <div class="flex items-start justify-between gap-2">
+                  <h3 class="font-bold text-sm sm:text-base text-slate-900 dark:text-white leading-snug line-clamp-2 group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors">${escapeHtml(title)}</h3>
+                  ${badge ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${getBadgeClasses(badge)}">${escapeHtml(badge)}</span>` : ''}
+                </div>
+                ${subtitle ? `<p class="text-xs text-slate-500 dark:text-slate-400 mt-1 truncate">${escapeHtml(subtitle)}</p>` : ''}
+              </div>
+            </div>
+
+            ${extraFields.length > 0 ? `
+              <div class="pt-2.5 border-t border-slate-100 dark:border-slate-800/80 space-y-1.5">
+                ${extraFields.map(f => `
+                  <div class="flex items-center justify-between gap-2 text-xs">
+                    <span class="text-slate-400 dark:text-slate-500 shrink-0">${escapeHtml(f.label)}</span>
+                    <span class="truncate text-right ${f.isPrice ? 'font-bold text-rose-600 dark:text-rose-400' : 'font-medium text-slate-700 dark:text-slate-300'}">${escapeHtml(f.val)}</span>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+
+      container.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">${html}</div>`;
+    }
+
+    // --- COMPACT LIST VIEW (Optimized for Student Rosters, Directories & Simple Sheets) ---
+    function renderCompactListView(items) {
+      const cfg = getActiveSource().config;
+      const container = document.getElementById('dataContainer');
+      const phoneColIdx = state.headers.findIndex((_, i) => state.colTypes[i] === 'phone');
+
+      const html = items.map(({ row, originalIndex }, displayIdx) => {
+        const rawTitle = row[cfg.titleCol] || '(Không có tiêu đề)';
+        const title = extractImageUrls(rawTitle, state.headers[cfg.titleCol]).length > 0 ? `Mục #${originalIndex + 1}` : rawTitle;
+        const rawSub = cfg.subtitleCol >= 0 ? (row[cfg.subtitleCol] || '') : '';
+        const subIsImg = cfg.subtitleCol >= 0 && extractImageUrls(rawSub, state.headers[cfg.subtitleCol]).length > 0;
+        const subtitle = subIsImg ? '' : ((cfg.subtitleCol >= 0 && state.colTypes[cfg.subtitleCol] === 'price') ? formatPrice(rawSub) : rawSub);
+        const thumb = getRowThumbnail(row, cfg);
+        const imgUrl = thumb ? thumb.src : '';
+        const badge = cfg.badgeCol >= 0 ? (row[cfg.badgeCol] || '') : '';
+        const phoneVal = phoneColIdx !== -1 ? (row[phoneColIdx] || '') : '';
+
+        // Gather up to 2 compact inline metadata items (e.g., Mã HS, Điểm TB, Ngày sinh)
+        const extraMeta = [];
+        for (let i = 0; i < state.headers.length; i++) {
+          if (i === cfg.titleCol || i === cfg.subtitleCol || i === cfg.imageCol || i === cfg.badgeCol || i === phoneColIdx) continue;
+          if (cfg.hiddenCols.includes(i) || !row[i]) continue;
+          if (extractImageUrls(row[i], state.headers[i]).length > 0) continue;
+          const valStr = state.colTypes[i] === 'price' ? formatPrice(row[i]) : row[i];
+          extraMeta.push(`${state.headers[i]}: ${valStr}`);
+          if (extraMeta.length >= 2) break;
+        }
+
+        return `
+          <div onclick="openDetail(${originalIndex})" class="flex items-center justify-between gap-3 px-3.5 sm:px-4 py-3 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/70 active:bg-slate-100 dark:active:bg-slate-800 cursor-pointer transition-colors">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <span class="text-[11px] font-semibold text-slate-400 dark:text-slate-500 w-5 text-center shrink-0">${displayIdx + 1}</span>
+              ${imgUrl ? `
+                <img src="${escapeHtml(imgUrl)}" alt="" loading="lazy" onclick="event.stopPropagation(); openLightbox('${escapeHtml(imgUrl).replace(/'/g, "\\'")}', '${escapeHtml(title).replace(/'/g, "\\'")}', '${escapeHtml(thumb.raw).replace(/'/g, "\\'")}')" onerror="this.src='https://placehold.co/80x80/e2e8f0/64748b?text=Img'" class="w-11 h-11 rounded-xl object-cover bg-slate-100 dark:bg-slate-800 shrink-0 border border-slate-100 dark:border-slate-800" />
+              ` : `
+                <div class="w-10 h-10 rounded-full bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400 font-bold text-xs flex items-center justify-center shrink-0">
+                  ${escapeHtml(String(title).trim().split(/\s+/).slice(-2).map(w => w[0] || '').join('').toUpperCase().slice(0, 2) || '#')}
+                </div>
+              `}
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2">
+                  <h3 class="font-semibold text-sm text-slate-900 dark:text-white truncate">${escapeHtml(title)}</h3>
+                  ${subtitle ? `<span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[11px] font-medium text-slate-600 dark:text-slate-300 shrink-0">${escapeHtml(subtitle)}</span>` : ''}
+                </div>
+                ${extraMeta.length > 0 ? `
+                  <p class="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">${escapeHtml(extraMeta.join(' • '))}</p>
+                ` : ''}
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              ${badge ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${getBadgeClasses(badge)}">${escapeHtml(badge)}</span>` : ''}
+              ${phoneVal ? `
+                <a href="tel:${escapeHtml(phoneVal.replace(/\s+/g, ''))}" onclick="event.stopPropagation()" title="Gọi ${escapeHtml(phoneVal)}" class="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors">
+                  <i data-lucide="phone" class="w-3.5 h-3.5"></i>
+                </a>
+              ` : ''}
+              <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 hidden sm:block"></i>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      container.innerHTML = `<div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden shadow-sm">${html}</div>`;
+    }
+
+    // --- TABLE VIEW (Horizontal Scroll + Sticky First Column) ---
+    function renderTableView(items) {
+      const cfg = getActiveSource().config;
+      const container = document.getElementById('dataContainer');
+      const visibleCols = state.headers
+        .map((h, idx) => ({ h, idx }))
+        .filter(c => !cfg.hiddenCols.includes(c.idx));
+
+      const thead = visibleCols.map((c, i) => `
+        <th class="px-3.5 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap bg-slate-50 dark:bg-slate-800/90 ${i === 0 ? 'sticky left-0 z-10 sticky-col-shadow' : ''}">
+          ${escapeHtml(c.h)}
+        </th>
+      `).join('');
+
+      const tbody = items.map(({ row, originalIndex }) => {
+        const cells = visibleCols.map((c, i) => {
+          const raw = row[c.idx] || '';
+          const imgs = extractImageUrls(raw, c.h);
+          let content = '';
+
+          if (imgs.length > 0) {
+            content = `
+              <div class="flex items-center gap-1.5">
+                ${imgs.slice(0, 3).map(im => `
+                  <img src="${escapeHtml(im.src)}" alt="" loading="lazy" onclick="event.stopPropagation(); openLightbox('${escapeHtml(im.src).replace(/'/g, "\\'")}', '${escapeHtml(c.h).replace(/'/g, "\\'")}', '${escapeHtml(im.raw).replace(/'/g, "\\'")}')" onerror="this.src='https://placehold.co/60x60/e2e8f0/64748b?text=Img'" class="w-10 h-10 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0 hover:scale-105 transition-transform" />
+                `).join('')}
+                ${imgs.length > 3 ? `<span class="text-[11px] font-medium text-slate-400">+${imgs.length - 3}</span>` : ''}
+              </div>
+            `;
+          } else if (state.colTypes[c.idx] === 'price') {
+            content = `<span class="font-semibold text-rose-600 dark:text-rose-400 whitespace-nowrap">${escapeHtml(formatPrice(raw))}</span>`;
+          } else if (state.colTypes[c.idx] === 'category' && raw) {
+            content = `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap ${getBadgeClasses(raw)}">${escapeHtml(raw)}</span>`;
+          } else {
+            content = `<span class="text-sm text-slate-700 dark:text-slate-200 whitespace-nowrap">${escapeHtml(raw || '—')}</span>`;
+          }
+
+          return `
+            <td class="px-3.5 py-3 ${i === 0 ? 'sticky left-0 z-10 bg-white dark:bg-slate-900 group-hover:bg-slate-50 dark:group-hover:bg-slate-800/80 font-medium sticky-col-shadow max-w-[180px] truncate' : 'max-w-[260px] truncate'}">
+              ${content}
+            </td>
+          `;
+        }).join('');
+
+        return `<tr onclick="openDetail(${originalIndex})" class="group hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer transition-colors">${cells}</tr>`;
+      }).join('');
+
+      container.innerHTML = `
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 overflow-hidden shadow-sm">
+          <div class="overflow-x-auto">
+            <table class="w-full border-collapse">
+              <thead class="border-b border-slate-200 dark:border-slate-800"><tr>${thead}</tr></thead>
+              <tbody class="divide-y divide-slate-100 dark:divide-slate-800">${tbody}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    // ==================== 10. DETAIL BOTTOM SHEET & LIGHTBOX ====================
+    function openDetail(originalIndex) {
+      const row = state.rows[originalIndex];
+      if (!row) return;
+      const cfg = getActiveSource().config;
+
+      const rawTitle = row[cfg.titleCol] || `Mục #${originalIndex + 1}`;
+      const title = extractImageUrls(rawTitle, state.headers[cfg.titleCol]).length > 0 ? `Mục #${originalIndex + 1}` : rawTitle;
+      const rawSub = cfg.subtitleCol >= 0 ? (row[cfg.subtitleCol] || '') : '';
+      const subtitle = (cfg.subtitleCol >= 0 && extractImageUrls(rawSub, state.headers[cfg.subtitleCol]).length > 0)
+        ? ''
+        : ((cfg.subtitleCol >= 0 && state.colTypes[cfg.subtitleCol] === 'price') ? formatPrice(rawSub) : rawSub);
+
+      document.getElementById('detailTitle').textContent = title;
+      document.getElementById('detailSubtitle').textContent = subtitle || `Dòng #${originalIndex + 1}`;
+
+      let foundPhone = '';
+      let foundEmail = '';
+      let foundUrl = '';
+      let copyLines = [];
+
+      const thumb = getRowThumbnail(row, cfg);
+      let bodyHtml = '';
+
+      if (thumb) {
+        bodyHtml += `
+          <div class="relative rounded-2xl overflow-hidden bg-slate-100 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-800 cursor-zoom-in" onclick="openLightbox('${escapeHtml(thumb.src).replace(/'/g, "\\'")}', '${escapeHtml(title).replace(/'/g, "\\'")}', '${escapeHtml(thumb.raw).replace(/'/g, "\\'")}')">
+            <img src="${escapeHtml(thumb.src)}" alt="${escapeHtml(title)}" onerror="this.src='https://placehold.co/600x360/e2e8f0/64748b?text=Khong+tai+duoc+anh'" class="w-full max-h-64 object-cover" />
+            <div class="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-slate-950/60 text-white text-[11px] font-medium flex items-center gap-1 backdrop-blur-sm">
+              <i data-lucide="zoom-in" class="w-3.5 h-3.5"></i> Phóng to
+            </div>
+          </div>
+        `;
+      }
+
+      bodyHtml += '<div class="divide-y divide-slate-100 dark:divide-slate-800">';
+
+      state.headers.forEach((header, idx) => {
+        const val = row[idx] || '';
+        if (!val) return;
+        const type = state.colTypes[idx];
+        const imgs = extractImageUrls(val, header);
+
+        if (type === 'phone' && !foundPhone) foundPhone = val;
+        if (type === 'email' && !foundEmail) foundEmail = val;
+        if (type === 'url' && imgs.length === 0 && !foundUrl) foundUrl = val;
+
+        const formattedVal = type === 'price' ? formatPrice(val) : val;
+        copyLines.push(`${header}: ${formattedVal}`);
+
+        let renderedVal = '';
+        if (imgs.length > 0) {
+          renderedVal = `
+            <div class="grid ${imgs.length > 1 ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-1'} gap-2 mt-1.5">
+              ${imgs.map((im, imIdx) => `
+                <img src="${escapeHtml(im.src)}" alt="${escapeHtml(header)}" loading="lazy" onclick="openLightbox('${escapeHtml(im.src).replace(/'/g, "\\'")}', '${escapeHtml(header + ' #' + (imIdx + 1)).replace(/'/g, "\\'")}', '${escapeHtml(im.raw).replace(/'/g, "\\'")}')" onerror="this.src='https://placehold.co/300x200/e2e8f0/64748b?text=Anh+loi'" class="w-full ${imgs.length > 1 ? 'h-28' : 'max-h-56'} object-cover rounded-xl border border-slate-200 dark:border-slate-700 cursor-zoom-in hover:opacity-95 transition-opacity" />
+              `).join('')}
+            </div>
+          `;
+        } else if (type === 'category') {
+          renderedVal = `<span class="inline-block mt-1 px-2.5 py-0.5 rounded-full text-xs font-semibold ${getBadgeClasses(val)}">${escapeHtml(val)}</span>`;
+        } else if (type === 'price') {
+          renderedVal = `<p class="text-base font-bold text-rose-600 dark:text-rose-400 mt-0.5">${escapeHtml(formattedVal)}</p>`;
+        } else if (type === 'url' || /^https?:\/\//i.test(val)) {
+          renderedVal = `<a href="${escapeHtml(val)}" target="_blank" rel="noopener noreferrer" class="text-sm text-brand-600 dark:text-brand-400 hover:underline break-all inline-flex items-center gap-1 mt-0.5">${escapeHtml(val)} <i data-lucide="external-link" class="w-3.5 h-3.5 shrink-0"></i></a>`;
+        } else if (type === 'phone') {
+          renderedVal = `<a href="tel:${escapeHtml(val.replace(/\s+/g, ''))}" class="text-sm font-semibold text-emerald-600 dark:text-emerald-400 hover:underline mt-0.5 inline-block">${escapeHtml(val)}</a>`;
+        } else if (type === 'email') {
+          renderedVal = `<a href="mailto:${escapeHtml(val)}" class="text-sm text-brand-600 dark:text-brand-400 hover:underline break-all mt-0.5 inline-block">${escapeHtml(val)}</a>`;
+        } else {
+          renderedVal = `<p class="text-sm text-slate-800 dark:text-slate-200 mt-0.5 whitespace-pre-line break-words">${escapeHtml(val)}</p>`;
+        }
+
+        const safeCopyVal = escapeHtml(formattedVal).replace(/'/g, "\\'").replace(/\n/g, '\\n');
+        bodyHtml += `
+          <div class="py-3 first:pt-1 last:pb-1 flex items-start justify-between gap-3">
+            <div class="min-w-0 flex-1">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">${escapeHtml(header)}</span>
+              ${renderedVal}
+            </div>
+            <button type="button" onclick="copyToClipboard('${safeCopyVal}', 'Đã chép ${escapeHtml(header).replace(/'/g, "\\'")}')" title="Sao chép" class="p-1.5 rounded-lg text-slate-400 hover:text-brand-600 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0 transition-colors">
+              <i data-lucide="copy" class="w-4 h-4"></i>
+            </button>
+          </div>
+        `;
+      });
+
+      bodyHtml += '</div>';
+      document.getElementById('detailBody').innerHTML = bodyHtml;
+
+      // Footer quick actions
+      const allTextToCopy = copyLines.join('\n').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n');
+      let actionsHtml = `
+        <button onclick="copyToClipboard('${allTextToCopy}', 'Đã sao chép toàn bộ thông tin')" class="flex-1 min-w-[120px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-200/80 dark:bg-slate-800 hover:bg-slate-300/80 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs sm:text-sm font-semibold transition-colors">
+          <i data-lucide="copy" class="w-4 h-4"></i> Chép tất cả
+        </button>
+      `;
+      if (foundPhone) {
+        actionsHtml += `
+          <a href="tel:${escapeHtml(foundPhone.replace(/\s+/g, ''))}" class="flex-1 min-w-[110px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition-colors">
+            <i data-lucide="phone" class="w-4 h-4"></i> Gọi ngay
+          </a>
+        `;
+      }
+      if (foundEmail) {
+        actionsHtml += `
+          <a href="mailto:${escapeHtml(foundEmail)}" class="flex-1 min-w-[110px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition-colors">
+            <i data-lucide="mail" class="w-4 h-4"></i> Gửi Email
+          </a>
+        `;
+      }
+      if (foundUrl) {
+        actionsHtml += `
+          <a href="${escapeHtml(foundUrl)}" target="_blank" rel="noopener noreferrer" class="flex-1 min-w-[110px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition-colors">
+            <i data-lucide="external-link" class="w-4 h-4"></i> Mở liên kết
+          </a>
+        `;
+      }
+      document.getElementById('detailActions').innerHTML = actionsHtml;
+
+      // Animate Bottom Sheet open
+      const modal = document.getElementById('detailModal');
+      const backdrop = document.getElementById('detailBackdrop');
+      const panel = document.getElementById('detailPanel');
+      modal.classList.remove('hidden');
+      requestAnimationFrame(() => {
+        backdrop.classList.remove('opacity-0');
+        panel.classList.remove('translate-y-full', 'md:translate-y-4', 'md:opacity-0');
+      });
+
+      lucide.createIcons();
+    }
+
+    function closeDetail() {
+      const modal = document.getElementById('detailModal');
+      const backdrop = document.getElementById('detailBackdrop');
+      const panel = document.getElementById('detailPanel');
+      backdrop.classList.add('opacity-0');
+      panel.classList.add('translate-y-full', 'md:translate-y-4', 'md:opacity-0');
+      setTimeout(() => {
+        modal.classList.add('hidden');
+      }, 260);
+    }
+
+    function openLightbox(imgSrc, caption, rawUrl) {
+      document.getElementById('lightboxImg').src = imgSrc;
+      document.getElementById('lightboxCaption').textContent = caption || 'Xem hình ảnh';
+      document.getElementById('lightboxOriginalLink').href = rawUrl || imgSrc;
+      document.getElementById('imageLightbox').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeLightbox() {
+      document.getElementById('imageLightbox').classList.add('hidden');
+      document.getElementById('lightboxImg').src = '';
+    }
+
+    // ==================== 11. MODALS: SOURCES & DISPLAY CONFIG ====================
+    function openModal(id) {
+      if (id === 'sourcesModal') {
+        renderSourcesList();
+        resetSourceForm();
+      } else if (id === 'configModal') {
+        openConfigModal();
+      }
+      document.getElementById(id).classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function renderSourcesList() {
+      const container = document.getElementById('sourcesList');
+      container.innerHTML = state.sources.map(src => {
+        const isActive = src.id === state.activeSourceId;
+        return `
+          <div class="flex items-center justify-between gap-2 p-3 rounded-xl border ${isActive ? 'border-brand-500 bg-brand-50/50 dark:bg-brand-900/20' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'} transition-all">
+            <button type="button" onclick="selectSource('${src.id}')" class="flex items-center gap-2.5 min-w-0 flex-1 text-left">
+              <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${isActive ? 'bg-brand-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">
+                <i data-lucide="${src.isDemo ? 'sparkles' : 'file-spreadsheet'}" class="w-4 h-4"></i>
+              </div>
+              <div class="min-w-0 flex-1">
+                <p class="text-sm font-semibold truncate ${isActive ? 'text-brand-700 dark:text-brand-300' : 'text-slate-800 dark:text-slate-200'}">${escapeHtml(src.name)}</p>
+                <p class="text-[11px] text-slate-400 truncate">${src.isDemo ? 'Bộ dữ liệu mẫu tích hợp' : escapeHtml(src.url)}</p>
+              </div>
+            </button>
+            <div class="flex items-center gap-1 shrink-0">
+              ${!src.isDemo ? `
+                <button type="button" onclick="editSource('${src.id}')" title="Sửa" class="p-1.5 rounded-lg text-slate-400 hover:text-brand-600 hover:bg-slate-100 dark:hover:bg-slate-800">
+                  <i data-lucide="pencil" class="w-4 h-4"></i>
+                </button>
+                <button type="button" onclick="deleteSource('${src.id}')" title="Xóa" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/30">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function selectSource(id) {
+      state.activeSourceId = id;
+      saveSourcesToStorage();
+      closeModal('sourcesModal');
+      loadActiveSourceData();
+    }
+
+    function editSource(id) {
+      const src = state.sources.find(s => s.id === id);
+      if (!src) return;
+      document.getElementById('editSourceId').value = src.id;
+      document.getElementById('inputSourceName').value = src.name;
+      document.getElementById('inputSourceUrl').value = src.url;
+      document.getElementById('inputSheetName').value = src.sheetName || '';
+      document.getElementById('sourceFormTitle').textContent = 'Chỉnh sửa nguồn Google Sheet';
+      document.getElementById('btnCancelEditSource').classList.remove('hidden');
+    }
+
+    function resetSourceForm() {
+      document.getElementById('editSourceId').value = '';
+      document.getElementById('sourceForm').reset();
+      document.getElementById('sourceFormTitle').textContent = 'Thêm nguồn Google Sheet mới';
+      document.getElementById('btnCancelEditSource').classList.add('hidden');
+    }
+
+    function deleteSource(id) {
+      state.sources = state.sources.filter(s => s.id !== id);
+      if (state.activeSourceId === id && state.sources.length > 0) {
+        state.activeSourceId = state.sources[0].id;
+        loadActiveSourceData();
+      }
+      saveSourcesToStorage();
+      renderSourcesList();
+      showToast('Đã xóa nguồn dữ liệu');
+    }
+
+    function openConfigModal() {
+      const src = getActiveSource();
+      if (!src || !src.config || state.headers.length === 0) return;
+      const cfg = src.config;
+
+      const buildOptions = (selectedIdx, allowNone = false) => {
+        let html = allowNone ? `<option value="-1" ${selectedIdx === -1 ? 'selected' : ''}>— Không chọn —</option>` : '';
+        state.headers.forEach((h, idx) => {
+          html += `<option value="${idx}" ${selectedIdx === idx ? 'selected' : ''}>${escapeHtml(h)}</option>`;
+        });
+        return html;
+      };
+
+      document.getElementById('cfgTitleCol').innerHTML = buildOptions(cfg.titleCol, false);
+      document.getElementById('cfgSubtitleCol').innerHTML = buildOptions(cfg.subtitleCol, true);
+      document.getElementById('cfgImageCol').innerHTML = buildOptions(cfg.imageCol, true);
+      document.getElementById('cfgBadgeCol').innerHTML = buildOptions(cfg.badgeCol, true);
+
+      document.getElementById('cfgVisibleCols').innerHTML = state.headers.map((h, idx) => {
+        const checked = !cfg.hiddenCols.includes(idx);
+        return `
+          <label class="flex items-center justify-between gap-2 p-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer">
+            <span class="text-sm text-slate-700 dark:text-slate-300 truncate">${escapeHtml(h)}</span>
+            <input type="checkbox" data-col-idx="${idx}" class="cfg-col-checkbox w-4 h-4 rounded accent-brand-600" ${checked ? 'checked' : ''} />
+          </label>
+        `;
+      }).join('');
+    }
+
+    function saveConfigFromModal() {
+      const src = getActiveSource();
+      if (!src) return;
+      const hiddenCols = [];
+      document.querySelectorAll('.cfg-col-checkbox').forEach(cb => {
+        if (!cb.checked) hiddenCols.push(Number(cb.dataset.colIdx));
+      });
+
+      src.config = {
+        titleCol: Number(document.getElementById('cfgTitleCol').value),
+        subtitleCol: Number(document.getElementById('cfgSubtitleCol').value),
+        imageCol: Number(document.getElementById('cfgImageCol').value),
+        badgeCol: Number(document.getElementById('cfgBadgeCol').value),
+        hiddenCols
+      };
+      saveSourcesToStorage();
+      closeModal('configModal');
+      renderFilterChips();
+      applyFiltersAndRender();
+      showToast('Đã áp dụng cấu hình hiển thị');
+    }
+
+    // ==================== 12. THEME MANAGEMENT ====================
+    function initTheme() {
+      const saved = localStorage.getItem('sheetview_theme');
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const isDark = saved ? saved === 'dark' : prefersDark;
+      document.documentElement.classList.toggle('dark', isDark);
+      updateThemeIcon();
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem('sheetview_theme', isDark ? 'dark' : 'light');
+      updateThemeIcon();
+    }
+
+    function updateThemeIcon() {
+      const isDark = document.documentElement.classList.contains('dark');
+      const icon = document.getElementById('iconTheme');
+      if (icon) {
+        icon.setAttribute('data-lucide', isDark ? 'sun' : 'moon');
+        lucide.createIcons();
+      }
+    }
+
+    // ==================== 13. INITIALIZATION & EVENT LISTENERS ====================
+    document.addEventListener('DOMContentLoaded', () => {
+      initTheme();
+      loadSourcesFromStorage();
+
+      // Header buttons
+      document.getElementById('btnOpenSources').onclick = () => openModal('sourcesModal');
+      document.getElementById('btnRefresh').onclick = () => loadActiveSourceData();
+      document.getElementById('btnConfig').onclick = () => {
+        if (state.headers.length === 0) {
+          showToast('Chưa có dữ liệu để cấu hình');
+          return;
+        }
+        openModal('configModal');
+      };
+      document.getElementById('btnTheme').onclick = toggleTheme;
+      document.getElementById('btnGuide').onclick = () => openModal('guideModal');
+
+      // Error state actions
+      document.getElementById('btnRetry').onclick = () => loadActiveSourceData();
+      document.getElementById('btnTryDemo').onclick = () => selectSource('demo-products');
+
+      // Search input
+      const searchInput = document.getElementById('searchInput');
+      const btnClearSearch = document.getElementById('btnClearSearch');
+      searchInput.addEventListener('input', (e) => {
+        state.searchQuery = e.target.value;
+        btnClearSearch.classList.toggle('hidden', !state.searchQuery);
+        applyFiltersAndRender();
+      });
+      btnClearSearch.onclick = () => {
+        state.searchQuery = '';
+        searchInput.value = '';
+        btnClearSearch.classList.add('hidden');
+        applyFiltersAndRender();
+      };
+
+      // Reset filters
+      document.getElementById('btnResetFilters').onclick = () => {
+        state.searchQuery = '';
+        state.activeFilterVal = '';
+        state.sortCol = -1;
+        state.sortDir = 'asc';
+        searchInput.value = '';
+        btnClearSearch.classList.add('hidden');
+        document.getElementById('sortSelect').value = '';
+        renderFilterChips();
+        applyFiltersAndRender();
+      };
+
+      // Sort dropdown
+      document.getElementById('sortSelect').onchange = (e) => {
+        const val = e.target.value;
+        if (!val) {
+          state.sortCol = -1;
+          state.sortDir = 'asc';
+        } else {
+          const [col, dir] = val.split(':');
+          state.sortCol = Number(col);
+          state.sortDir = dir || 'asc';
+        }
+        applyFiltersAndRender();
+      };
+
+      // View mode switcher
+      document.querySelectorAll('.view-btn').forEach(btn => {
+        btn.onclick = () => {
+          state.viewMode = btn.dataset.view;
+          localStorage.setItem('sheetview_viewMode', state.viewMode);
+          const activeSrc = getActiveSource();
+          if (activeSrc) {
+            activeSrc.preferredView = state.viewMode;
+            saveSourcesToStorage();
+          }
+          applyFiltersAndRender();
+        };
+      });
+
+      // Detail sheet close handlers
+      document.getElementById('btnCloseDetail').onclick = closeDetail;
+      document.getElementById('detailBackdrop').onclick = closeDetail;
+
+      // Sources form submit
+      document.getElementById('sourceForm').onsubmit = (e) => {
+        e.preventDefault();
+        const editId = document.getElementById('editSourceId').value;
+        const name = document.getElementById('inputSourceName').value.trim();
+        const url = document.getElementById('inputSourceUrl').value.trim();
+        const sheetName = document.getElementById('inputSheetName').value.trim();
+        if (!name || !url) return;
+
+        if (editId) {
+          const idx = state.sources.findIndex(s => s.id === editId);
+          if (idx !== -1) {
+            state.sources[idx] = { ...state.sources[idx], name, url, sheetName, config: null };
+            state.activeSourceId = editId;
+          }
+        } else {
+          const newId = 'src-' + Date.now();
+          state.sources.unshift({ id: newId, name, url, sheetName, isDemo: false, config: null });
+          state.activeSourceId = newId;
+        }
+
+        saveSourcesToStorage();
+        closeModal('sourcesModal');
+        loadActiveSourceData();
+        showToast('Đã lưu và đang kết nối nguồn dữ liệu');
+      };
+
+      document.getElementById('btnCancelEditSource').onclick = resetSourceForm;
+
+      // Config modal buttons
+      document.getElementById('btnSaveConfig').onclick = saveConfigFromModal;
+      document.getElementById('btnAutoConfig').onclick = () => {
+        const src = getActiveSource();
+        if (!src) return;
+        src.config = getAutoConfig(state.headers, state.colTypes);
+        delete src.preferredView;
+        saveSourcesToStorage();
+        openConfigModal();
+        showToast('Đã khôi phục tự động nhận diện');
+      };
+
+      // Keyboard Escape to close overlays
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (!document.getElementById('imageLightbox').classList.contains('hidden')) {
+            closeLightbox();
+          } else if (!document.getElementById('detailModal').classList.contains('hidden')) {
+            closeDetail();
+          } else {
+            closeModal('sourcesModal');
+            closeModal('configModal');
+            closeModal('guideModal');
+          }
+        }
+      });
+
+      // Load initial data
+      loadActiveSourceData();
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
