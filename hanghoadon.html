@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quản Lý Tồn Kho &amp; Bán Hàng — Tin Học Cường Tín (v3)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    .tab-active { border-bottom: 3px solid #1F4E78; color: #1F4E78; font-weight: 600; background-color: #f0f4f8; }
+    .badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 9999px; font-size: 11px; font-weight: 600; }
+    .scrollbar-thin::-webkit-scrollbar { height: 6px; width: 6px; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    .fade-in { animation: fadeIn 0.2s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: scale(1); } }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="bg-[#1F4E78] text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div>
+        <h1 class="text-lg md:text-xl font-bold tracking-tight">TIN HỌC CƯỜNG TÍN — QUẢN LÝ TỒN KHO &amp; BÁN HÀNG</h1>
+        <p class="text-xs text-blue-100">Hộ kinh doanh Lê Ngọc Cường • MST: 067091005432 • Dữ liệu 2026</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="backupToDrive()" id="btnHeaderBackup" class="px-3 py-1.5 bg-sky-500 hover:bg-sky-600 text-white text-xs md:text-sm font-medium rounded-lg shadow transition flex items-center gap-1.5">
+          <span>☁️</span> Đẩy lên Drive
+        </button>
+        <button onclick="openRestoreModal()" id="btnHeaderRestore" class="px-3 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-white text-xs md:text-sm font-medium rounded-lg shadow transition flex items-center gap-1.5">
+          <span>📥</span> Khôi phục từ Drive
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Navigation Tabs -->
+  <nav class="bg-white border-b border-slate-200 sticky top-[88px] md:top-[64px] z-20 overflow-x-auto scrollbar-thin">
+    <div class="max-w-7xl mx-auto px-4 flex space-x-1 min-w-max">
+      <button onclick="switchTab('dashboard')" id="tab-dashboard" class="tab-btn px-4 py-3 text-sm text-slate-600 hover:text-[#1F4E78] transition tab-active">📊 Tổng quan</button>
+      <button onclick="switchTab('inventory')" id="tab-inventory" class="tab-btn px-4 py-3 text-sm text-slate-600 hover:text-[#1F4E78] transition">📦 Tồn kho (SKU)</button>
+      <button onclick="switchTab('sales')" id="tab-sales" class="tab-btn px-4 py-3 text-sm text-slate-600 hover:text-[#1F4E78] transition">🛒 Xuất bán / Bán cho ai</button>
+      <button onclick="switchTab('imports')" id="tab-imports" class="tab-btn px-4 py-3 text-sm text-slate-600 hover:text-[#1F4E78] transition">🧾 Chi tiết nhập hàng</button>
+      <button onclick="switchTab('backup')" id="tab-backup" class="tab-btn px-4 py-3 text-sm text-slate-600 hover:text-[#1F4E78] transition">☁️ Sao lưu &amp; Xuất báo cáo</button>
+    </div>
+  </nav>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white text-sm px-4 py-3 rounded-lg shadow-lg max-w-sm"></div>
+
+  <!-- MODAL: XÁC NHẬN KHÔI PHỤC TỪ GOOGLE DRIVE -->
+  <div id="modal-restore-drive" class="fixed inset-0 bg-slate-900/60 backdrop-blur-[1px] z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 fade-in border border-slate-200">
+      <div class="flex items-start justify-between gap-3 mb-4">
+        <div>
+          <h3 class="text-lg font-bold text-[#1F4E78] flex items-center gap-2">📥 Xác nhận khôi phục từ Google Drive</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Kiểm tra thời gian &amp; số liệu trước khi quyết định ghi đè dữ liệu trên máy này</p>
+        </div>
+        <button onclick="closeRestoreModal()" class="text-slate-400 hover:text-slate-700 text-xl leading-none font-bold px-1">&times;</button>
+      </div>
+
+      <!-- Loading State -->
+      <div id="restore-modal-loading" class="py-8 text-center text-sm text-slate-600">
+        <div class="inline-block w-7 h-7 border-4 border-sky-200 border-t-[#1F4E78] rounded-full animate-spin mb-2"></div>
+        <p>Đang kiểm tra thông tin phiên bản trên Google Drive...</p>
+      </div>
+
+      <!-- Error / Empty State -->
+      <div id="restore-modal-error" class="hidden py-6 text-center">
+        <div class="text-3xl mb-2">⚠️</div>
+        <p id="restore-modal-error-msg" class="text-sm text-rose-600 font-medium"></p>
+      </div>
+
+      <!-- Comparison Content -->
+      <div id="restore-modal-content" class="hidden space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+          <!-- Local Box -->
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+            <div class="text-[11px] font-bold uppercase text-slate-500 mb-1.5">💻 Đang lưu trên máy này</div>
+            <div class="text-xs text-slate-600 mb-1">Cập nhật lúc:</div>
+            <div id="local-info-time" class="font-semibold text-slate-800 text-xs mb-2">--</div>
+            <ul class="text-xs text-slate-600 space-y-1">
+              <li>Hóa đơn: <strong id="local-info-inv">0</strong></li>
+              <li>Đơn xuất bán: <strong id="local-info-sales">0</strong></li>
+              <li>Mã hàng (SKU): <strong id="local-info-sku">0</strong></li>
+            </ul>
+          </div>
+
+          <!-- Drive Box -->
+          <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5">
+            <div class="text-[11px] font-bold uppercase text-emerald-700 mb-1.5">☁️ Bản lưu trên Google Drive</div>
+            <div class="text-xs text-emerald-700 mb-1">Lưu lúc:</div>
+            <div id="drive-info-time" class="font-bold text-emerald-900 text-xs mb-2">--</div>
+            <ul class="text-xs text-emerald-800 space-y-1">
+              <li>Hóa đơn: <strong id="drive-info-inv">0</strong></li>
+              <li>Đơn xuất bán: <strong id="drive-info-sales">0</strong></li>
+              <li>Mã hàng (SKU): <strong id="drive-info-sku">0</strong></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-800">
+          <strong>Lưu ý:</strong> Nếu bấm <strong>Đồng ý khôi phục</strong>, toàn bộ dữ liệu trên máy này sẽ được thay thế bằng bản lưu từ Google Drive ở trên.
+        </div>
+      </div>
+
+      <!-- Footer Buttons -->
+      <div class="mt-5 pt-4 border-t border-slate-100 flex justify-end gap-2.5">
+        <button onclick="closeRestoreModal()" class="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition">Hủy</button>
+        <button id="btn-confirm-restore" onclick="executeRestoreFromDrive()" disabled class="px-4 py-2 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed rounded-lg shadow transition">
+          ✅ Đồng ý khôi phục
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto px-4 py-6 flex-1 w-full">
+
+    <!-- TAB 1: DASHBOARD -->
+    <section id="view-dashboard" class="space-y-6">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200">
+          <p class="text-xs font-medium text-slate-500 uppercase">Tổng giá trị nhập (chưa VAT)</p>
+          <p id="kpi-import-value" class="text-2xl font-bold text-[#1F4E78] mt-1">0 ₫</p>
+          <p id="kpi-invoice-count" class="text-xs text-slate-500 mt-1">21 hóa đơn</p>
+        </div>
+        <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200">
+          <p class="text-xs font-medium text-slate-500 uppercase">Tổng SL nhập</p>
+          <p id="kpi-import-qty" class="text-2xl font-bold text-slate-800 mt-1">0</p>
+          <p id="kpi-sku-count" class="text-xs text-slate-500 mt-1">34 mã SKU</p>
+        </div>
+        <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200">
+          <p class="text-xs font-medium text-slate-500 uppercase">Tổng SL đã bán</p>
+          <p id="kpi-sold-qty" class="text-2xl font-bold text-emerald-600 mt-1">0</p>
+          <p id="kpi-sales-value" class="text-xs text-slate-500 mt-1">Doanh thu: 0 ₫</p>
+        </div>
+        <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200">
+          <p class="text-xs font-medium text-slate-500 uppercase">Tổng SL tồn kho</p>
+          <p id="kpi-stock-qty" class="text-2xl font-bold text-amber-600 mt-1">0</p>
+          <p id="kpi-stock-value" class="text-xs text-slate-500 mt-1">Giá trị tồn: 0 ₫</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 bg-white rounded-xl p-5 shadow-sm border border-slate-200">
+          <h2 class="text-base font-semibold text-slate-800 mb-3">Giá trị nhập hàng theo nhóm (chưa VAT)</h2>
+          <div class="h-64 relative">
+            <canvas id="categoryChart"></canvas>
+          </div>
+        </div>
+        <div class="bg-white rounded-xl p-5 shadow-sm border border-slate-200 flex flex-col">
+          <h2 class="text-base font-semibold text-slate-800 mb-3">Tổng hợp theo nhà cung cấp</h2>
+          <div id="supplier-summary" class="space-y-3 flex-1 overflow-y-auto text-sm"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: INVENTORY -->
+    <section id="view-inventory" class="hidden space-y-4">
+      <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200 flex flex-col md:flex-row gap-3 md:items-center md:justify-between">
+        <div class="flex flex-col sm:flex-row gap-3 flex-1">
+          <input id="inv-search" type="text" oninput="renderInventory()" placeholder="Tìm mã hàng hoặc tên hàng..." class="border border-slate-300 rounded-lg px-3 py-2 text-sm w-full sm:w-72 focus:outline-none focus:ring-2 focus:ring-[#1F4E78]">
+          <select id="inv-cat-filter" onchange="renderInventory()" class="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#1F4E78]">
+            <option value="">Tất cả nhóm hàng</option>
+          </select>
+        </div>
+        <button onclick="switchTab('sales')" class="px-4 py-2 bg-[#1F4E78] hover:bg-[#16365C] text-white text-sm font-medium rounded-lg transition">+ Lập phiếu xuất bán</button>
+      </div>
+
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto scrollbar-thin">
+        <table class="w-full text-sm text-left">
+          <thead class="bg-[#1F4E78] text-white text-xs uppercase">
+            <tr>
+              <th class="px-3 py-3 text-center">STT</th>
+              <th class="px-3 py-3">Mã hàng</th>
+              <th class="px-3 py-3">Tên hàng hóa</th>
+              <th class="px-3 py-3">Nhóm</th>
+              <th class="px-3 py-3 text-center">ĐVT</th>
+              <th class="px-3 py-3 text-right">Nhập</th>
+              <th class="px-3 py-3 text-right">Đã bán</th>
+              <th class="px-3 py-3 text-right">Tồn</th>
+              <th class="px-3 py-3 text-right">ĐG nhập TB</th>
+              <th class="px-3 py-3 text-center">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="inv-table-body" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 3: SALES -->
+    <section id="view-sales" class="hidden space-y-6">
+      <div class="bg-white rounded-xl p-5 shadow-sm border border-slate-200">
+        <h2 class="text-base font-semibold text-[#1F4E78] mb-4">Ghi nhận xuất bán (Bán cho ai)</h2>
+        <form id="sale-form" onsubmit="handleSaleSubmit(event)" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="md:col-span-2">
+            <label class="block text-xs font-medium text-slate-600 mb-1">Chọn hàng hóa *</label>
+            <select id="sale-sku" required onchange="onSaleSkuChange()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-[#1F4E78]"></select>
+            <p id="sale-stock-hint" class="text-xs text-slate-500 mt-1"></p>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Ngày bán *</label>
+            <input id="sale-date" type="date" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-[#1F4E78]">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Số lượng *</label>
+            <input id="sale-qty" type="number" min="1" value="1" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-[#1F4E78]">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Đơn giá bán (VNĐ) *</label>
+            <input id="sale-price" type="number" min="0" required placeholder="VD: 850000" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-[#1F4E78]">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Tên khách hàng *</label>
+            <input id="sale-customer" type="text" required placeholder="VD: Anh Nguyễn Văn A" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-[#1F4E78]">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">SĐT / Địa chỉ</label>
+            <input id="sale-phone" type="text" placeholder="VD: 09xx... - Đắk Song" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-[#1F4E78]">
+          </div>
+          <div class="md:col-span-2">
+            <label class="block text-xs font-medium text-slate-600 mb-1">Serial / Bảo hành / Ghi chú</label>
+            <input id="sale-note" type="text" placeholder="VD: S/N 123456, BH 24 tháng" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-[#1F4E78]">
+          </div>
+          <div class="md:col-span-3 flex justify-end">
+            <button type="submit" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-lg shadow transition">💾 Lưu đơn xuất bán</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <h3 class="text-base font-semibold text-slate-800">Lịch sử xuất bán</h3>
+          <input id="sales-search" type="text" oninput="renderSales()" placeholder="Tìm theo tên khách hàng, SĐT, mã hàng..." class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm w-full sm:w-72">
+        </div>
+        <div class="overflow-x-auto scrollbar-thin">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-100 text-slate-700 text-xs uppercase">
+              <tr>
+                <th class="px-3 py-3">Ngày bán</th>
+                <th class="px-3 py-3">Khách hàng</th>
+                <th class="px-3 py-3">Hàng hóa</th>
+                <th class="px-3 py-3 text-right">SL</th>
+                <th class="px-3 py-3 text-right">ĐG bán</th>
+                <th class="px-3 py-3 text-right">Thành tiền</th>
+                <th class="px-3 py-3 text-right">Lãi gộp (ước tính)</th>
+                <th class="px-3 py-3">Serial / Ghi chú</th>
+                <th class="px-3 py-3 text-center">Xóa</th>
+              </tr>
+            </thead>
+            <tbody id="sales-table-body" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: IMPORTS -->
+    <section id="view-imports" class="hidden space-y-4">
+      <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200 flex flex-col md:flex-row gap-3 md:items-center md:justify-between">
+        <input id="imp-search" type="text" oninput="renderImports()" placeholder="Tìm số hóa đơn, nhà cung cấp, tên hàng..." class="border border-slate-300 rounded-lg px-3 py-2 text-sm w-full sm:w-80">
+        <div class="flex flex-wrap gap-2">
+          <button onclick="checkDuplicateInvoices()" class="px-3 py-2 bg-amber-500 hover:bg-amber-600 text-white text-sm font-medium rounded-lg transition">🔍 Kiểm tra trùng hóa đơn</button>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto scrollbar-thin">
+        <table class="w-full text-sm text-left">
+          <thead class="bg-[#1F4E78] text-white text-xs uppercase">
+            <tr>
+              <th class="px-3 py-3">Ngày HĐ</th>
+              <th class="px-3 py-3">Số HĐ</th>
+              <th class="px-3 py-3">Ký hiệu</th>
+              <th class="px-3 py-3">Nhà cung cấp</th>
+              <th class="px-3 py-3">Mã hàng</th>
+              <th class="px-3 py-3">Tên hàng hóa (theo HĐ)</th>
+              <th class="px-3 py-3 text-right">SL</th>
+              <th class="px-3 py-3 text-right">ĐG (chưa VAT)</th>
+              <th class="px-3 py-3 text-right">Thành tiền</th>
+            </tr>
+          </thead>
+          <tbody id="imp-table-body" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 5: BACKUP & EXPORT -->
+    <section id="view-backup" class="hidden space-y-6">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- Google Drive Cloud Backup -->
+        <div class="bg-white rounded-xl p-6 shadow-sm border border-blue-200">
+          <h2 class="text-base font-bold text-[#1F4E78] mb-2">☁️ Đồng bộ Google Drive (Trực tuyến)</h2>
+          <p class="text-sm text-slate-600 mb-4">Đẩy dữ liệu hiện tại lên Google Drive. Khi bấm <strong>Khôi phục từ Drive</strong>, hệ thống sẽ mở hộp thoại so sánh thời gian &amp; số liệu để bạn xác nhận.</p>
+          <div class="text-xs bg-slate-50 border border-slate-200 rounded-lg p-2.5 mb-4 break-all text-slate-600">
+            <strong>Endpoint:</strong> https://script.google.com/macros/s/AKfycbyn988iE4tyklXVnwb1Zwo-92a4Nf2Jjp4geN9xyn5xJchkF_xPCyfKRwIj3WkjvVlLfA/exec
+          </div>
+          <div class="flex flex-wrap gap-3">
+            <button onclick="backupToDrive()" class="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg shadow transition">☁️ Đẩy lên Google Drive</button>
+            <button onclick="openRestoreModal()" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-lg shadow transition">📥 Khôi phục từ Drive</button>
+          </div>
+          <p id="drive-status" class="text-xs text-slate-500 mt-3"></p>
+        </div>
+
+        <!-- Local JSON & CSV -->
+        <div class="bg-white rounded-xl p-6 shadow-sm border border-slate-200">
+          <h2 class="text-base font-bold text-slate-800 mb-2">💾 Sao lưu file cục bộ &amp; Xuất CSV</h2>
+          <p class="text-sm text-slate-600 mb-4">Tải file sao lưu <code>.json</code> về máy để lưu trữ dự phòng hoặc xuất báo cáo tồn kho/bán hàng ra file <code>.csv</code> mở bằng Excel.</p>
+          <div class="flex flex-wrap gap-3 mb-4">
+            <button onclick="downloadJsonBackup()" class="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white text-sm font-medium rounded-lg transition">⬇️ Tải file JSON</button>
+            <label class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 text-sm font-medium rounded-lg cursor-pointer transition">
+              ⬆️ Khôi phục JSON
+              <input type="file" accept=".json,application/json" onchange="uploadJsonBackup(event)" class="hidden">
+            </label>
+          </div>
+          <div class="flex flex-wrap gap-3 pt-3 border-t border-slate-200">
+            <button onclick="exportInventoryCSV()" class="px-3 py-2 border border-[#1F4E78] text-[#1F4E78] hover:bg-blue-50 text-xs font-semibold rounded-lg transition">📊 Xuất CSV Tồn kho</button>
+            <button onclick="exportSalesCSV()" class="px-3 py-2 border border-emerald-700 text-emerald-700 hover:bg-emerald-50 text-xs font-semibold rounded-lg transition">🛒 Xuất CSV Bán hàng</button>
+            <button onclick="resetDefaultData()" class="px-3 py-2 border border-rose-600 text-rose-600 hover:bg-rose-50 text-xs font-semibold rounded-lg transition">🔄 Đặt lại mặc định</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="bg-white border-t border-slate-200 py-3 text-center text-xs text-slate-500">
+    Tin học Cường Tín • Hộ kinh doanh Lê Ngọc Cường • Phiên bản v3 (Có Modal so sánh bản lưu Google Drive)
+  </footer>
+
+  <script>
+    const DRIVE_API_URL = 'https://script.google.com/macros/s/AKfycbyn988iE4tyklXVnwb1Zwo-92a4Nf2Jjp4geN9xyn5xJchkF_xPCyfKRwIj3WkjvVlLfA/exec';
+    const STORAGE_KEY = 'cuongtin_inventory_v3';
+
+    const DEFAULT_INVOICES = [{"date": "2026-01-26", "no": "000299.0", "symbol": "1C26MTP", "supplier": "CÔNG TY TNHH TM-DV THIẾT BỊ CÔNG NGHỆ TIẾN PHÁT", "tax_id": "319068002.0", "subtotal": 1851850, "vat_rate": 0.08, "vat": 148148, "total": 1999998}, {"date": "2026-02-02", "no": "000033.0", "symbol": "1C26TBM", "supplier": "CÔNG TY TNHH BAN MÊ TECHNOLOGY", "tax_id": "6001786588.0", "subtotal": 2960000, "vat_rate": 0.08, "vat": 236800, "total": 3196800}, {"date": "2026-02-06", "no": "000854.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "6001387576.0", "subtotal": 3488889, "vat_rate": 0.08, "vat": 279111, "total": 3768000}, {"date": "2026-02-09", "no": "000943.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "6001387576.0", "subtotal": 1064814, "vat_rate": 0.08, "vat": 85185, "total": 1149999}, {"date": "2026-02-10", "no": "001039.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "6001387576.0", "subtotal": 268182, "vat_rate": 0.1, "vat": 26818, "total": 295000}, {"date": "2026-02-13", "no": "001201.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "6001387576.0", "subtotal": 3259259, "vat_rate": 0.08, "vat": 260741, "total": 3520000}, {"date": "2026-02-13", "no": "001203.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "6001387576.0", "subtotal": 805556, "vat_rate": 0.08, "vat": 64444, "total": 870000}, {"date": "2026-03-01", "no": "001422.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "6001387576.0", "subtotal": 4174074, "vat_rate": 0.08, "vat": 333926, "total": 4508000}, {"date": "2026-03-25", "no": "001905.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "6001387576.0", "subtotal": 3013889, "vat_rate": 0.08, "vat": 241111, "total": 3255000}, {"date": "2026-03-27", "no": "000114.0", "symbol": "1C26TMX", "supplier": "CÔNG TY TNHH CÔNG NGHỆ MAXCOM", "tax_id": "3603530683.0", "subtotal": 2592593, "vat_rate": 0.08, "vat": 207407, "total": 2800000}, {"date": "2026-04-07", "no": "002177.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "6001387576.0", "subtotal": 3605556, "vat_rate": 0.08, "vat": 288444, "total": 3894000}, {"date": "2026-04-17", "no": "002508.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "6001387576.0", "subtotal": 2177778, "vat_rate": 0.08, "vat": 174222, "total": 2352000}, {"date": "2026-05-07", "no": "002988.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "6001387576.0", "subtotal": 9144444, "vat_rate": 0.08, "vat": 731556, "total": 9876000}, {"date": "2026-05-22", "no": "003386.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "6001387576.0", "subtotal": 6180556, "vat_rate": 0.08, "vat": 494444, "total": 6675000}, {"date": "2026-06-09", "no": "003837.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "6001387576.0", "subtotal": 6551852, "vat_rate": 0.08, "vat": 524148, "total": 7076000}, {"date": "2026-07-28", "no": "004929.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "6001387576.0", "subtotal": 10400926, "vat_rate": 0.08, "vat": 832074, "total": 11233000}, {"date": "2026-09-18", "no": "006148.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "6001387576.0", "subtotal": 5527778, "vat_rate": 0.08, "vat": 442222, "total": 5970000}, {"date": "2026-10-22", "no": "006999.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "6001387576.0", "subtotal": 5529630, "vat_rate": 0.08, "vat": 442370, "total": 5972000}, {"date": "2026-11-17", "no": "007949.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "6001387576.0", "subtotal": 1833333, "vat_rate": 0.08, "vat": 146667, "total": 1980000}, {"date": "2026-12-05", "no": "000571.0", "symbol": "1C26TBM", "supplier": "CÔNG TY TNHH BAN MÊ TECHNOLOGY", "tax_id": "6001786588.0", "subtotal": 3260000, "vat_rate": 0.08, "vat": 260800, "total": 3520800}, {"date": "2026-12-14", "no": "008761.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "6001387576.0", "subtotal": 8716519, "vat_rate": 0.08, "vat": 697321, "total": 9413840}];
+    const DEFAULT_IMPORTS = [{"id": "IMP-001", "date": "2026-01-26", "no": "000299.0", "symbol": "1C26MTP", "supplier": "CÔNG TY TNHH TM-DV THIẾT BỊ CÔNG NGHỆ TIẾN PHÁT", "tax_id": "", "sku": "NET-TL-WN725N", "name": "Thiết bị thu phát vô tuyến TP-Link, TL-WN725N", "category": "Thiết bị mạng", "unit": "Cái", "qty": 4, "unit_price": 106481.0, "amount": 425924, "vat_rate": 0.08}, {"id": "IMP-002", "date": "2026-01-26", "no": "000299.0", "symbol": "1C26MTP", "supplier": "CÔNG TY TNHH TM-DV THIẾT BỊ CÔNG NGHỆ TIẾN PHÁT", "tax_id": "", "sku": "NET-TL-MR6400", "name": "Bộ định tuyến có chức năng thu phát vô tuyến W-CDMA FDD/GSM, 2.4Ghz TP-Link, TL-MR6400", "category": "Thiết bị mạng", "unit": "Cái", "qty": 1, "unit_price": 888889.0, "amount": 888889, "vat_rate": 0.08}, {"id": "IMP-003", "date": "2026-01-26", "no": "000299.0", "symbol": "1C26MTP", "supplier": "CÔNG TY TNHH TM-DV THIẾT BỊ CÔNG NGHỆ TIẾN PHÁT", "tax_id": "", "sku": "NET-MB115-4G", "name": "Thiết bị đầu cuối thông tin di động mặt đất truyền dữ liệu băng rộng hoạt động trong băng tần 2.4 GHz, MB115-4G, hiệu Mercusys", "category": "Thiết bị mạng", "unit": "Cái", "qty": 1, "unit_price": 537037.0, "amount": 537037, "vat_rate": 0.08}, {"id": "IMP-004", "date": "2026-02-02", "no": "000033.0", "symbol": "1C26TBM", "supplier": "CÔNG TY TNHH BAN MÊ TECHNOLOGY", "tax_id": "", "sku": "NET-EW300PRO", "name": "Thiết bị thu phát vô tuyến 2.4GHz hiệu RUIJIE RG-EW300pro", "category": "Thiết bị mạng", "unit": "Cái", "qty": 4, "unit_price": 320000.0, "amount": 1280000, "vat_rate": 0.08}, {"id": "IMP-005", "date": "2026-02-02", "no": "000033.0", "symbol": "1C26TBM", "supplier": "CÔNG TY TNHH BAN MÊ TECHNOLOGY", "tax_id": "", "sku": "SW-DS-3E0106MP", "name": "Bộ chuyển đổi camera Hikvision DS-3E0106MP-35", "category": "Thiết bị mạng", "unit": "Cái", "qty": 4, "unit_price": 250000.0, "amount": 1000000, "vat_rate": 0.08}, {"id": "IMP-006", "date": "2026-02-02", "no": "000033.0", "symbol": "1C26TBM", "supplier": "CÔNG TY TNHH BAN MÊ TECHNOLOGY", "tax_id": "", "sku": "SW-DS-3E0110MP", "name": "Bộ chuyển đổi camera Hikvision DS-3E0110MP-60", "category": "Thiết bị mạng", "unit": "Cái", "qty": 2, "unit_price": 340000.0, "amount": 680000, "vat_rate": 0.08}, {"id": "IMP-007", "date": "2026-02-06", "no": "000854.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "CAM-B7ED-5M0TEA", "name": "Camera IP ngoài trời Imou IPC-B7ED-5M0TEA-EU/FSP14", "category": "Camera", "unit": "Bộ", "qty": 2, "unit_price": 1744444.5, "amount": 3488889, "vat_rate": 0.08}, {"id": "IMP-008", "date": "2026-02-09", "no": "000943.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "CAM-CS-H3C-1080P", "name": "Camera quan sát EZVIZ CS-H3C (1080P,2.8MM,COLOR)", "category": "Camera", "unit": "Cái", "qty": 1, "unit_price": 520370.0, "amount": 520370, "vat_rate": 0.08}, {"id": "IMP-009", "date": "2026-02-09", "no": "000943.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "CAM-CS-H3C", "name": "Camera quan sát CS-H3C (3MP,2.8MM,COLOR)", "category": "Camera", "unit": "Cái", "qty": 1, "unit_price": 544444.0, "amount": 544444, "vat_rate": 0.08}, {"id": "IMP-010", "date": "2026-02-10", "no": "001039.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "OTH-TIGER-BAC", "name": "BIA TIGER BẠC LON 250ML TH24", "category": "Khác", "unit": "Thùng", "qty": 1, "unit_price": 268182.0, "amount": 268182, "vat_rate": 0.1}, {"id": "IMP-011", "date": "2026-02-13", "no": "001201.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "CAM-H6C-PRO3MP", "name": "Camera quan sát EZVIZ CS-H6C (PRO 3MP,W1)", "category": "Camera", "unit": "Cái", "qty": 6, "unit_price": 324000.0, "amount": 1944000, "vat_rate": 0.08}, {"id": "IMP-012", "date": "2026-02-13", "no": "001201.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "MEM-HIKSEMI-64G", "name": "Thẻ nhớ lưu trữ micro sd dung lượng 64GB HIKSEMI HS-TF-D1 64G", "category": "Thẻ nhớ", "unit": "Chiếc", "qty": 8, "unit_price": 164407.38, "amount": 1315259, "vat_rate": 0.08}, {"id": "IMP-013", "date": "2026-02-13", "no": "001203.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "SOL-GY500W", "name": "Đèn pha led năng lượng mặt trời, model:GY-500W", "category": "Năng lượng mặt trời", "unit": "Bộ", "qty": 1, "unit_price": 805556.0, "amount": 805556, "vat_rate": 0.08}, {"id": "IMP-014", "date": "2026-03-01", "no": "001422.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "CAM-K2MP-3H1WE", "name": "Camera IP trong nhà Imou IPC-K2MP-3H1WE", "category": "Camera", "unit": "Bộ", "qty": 4, "unit_price": 422222.0, "amount": 1688888, "vat_rate": 0.08}, {"id": "IMP-015", "date": "2026-03-01", "no": "001422.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "CAM-C32SP", "name": "Camera IP trong nhà Imou IPC-C32SP", "category": "Camera", "unit": "Bộ", "qty": 4, "unit_price": 340741.0, "amount": 1362964, "vat_rate": 0.08}, {"id": "IMP-016", "date": "2026-03-01", "no": "001422.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "CAM-F32FP", "name": "Camera IP ngoài trời Imou IPC-F32FP", "category": "Camera", "unit": "Cái", "qty": 2, "unit_price": 561111.0, "amount": 1122222, "vat_rate": 0.08}, {"id": "IMP-017", "date": "2026-03-25", "no": "001905.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "CAM-K2MP-3H1WE", "name": "Camera quan sát (IPC-K2MP-3H1WE), phụ kiện", "category": "Camera", "unit": "Bộ", "qty": 4, "unit_price": 428472.25, "amount": 1713889, "vat_rate": 0.08}, {"id": "IMP-018", "date": "2026-03-25", "no": "001905.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "CAM-S7XCP-6M1TED", "name": "Camera quan sát (IPC-S7XCP-6M1TED-EU), phụ kiện", "category": "Camera", "unit": "Bộ", "qty": 1, "unit_price": 1300000.0, "amount": 1300000, "vat_rate": 0.08}, {"id": "IMP-019", "date": "2026-03-27", "no": "000114.0", "symbol": "1C26TMX", "supplier": "CÔNG TY TNHH CÔNG NGHỆ MAXCOM", "tax_id": "", "sku": "CAM-HANET-HA1000", "name": "Camera trí tuệ nhân tạo HANET AI CAM HA 1000", "category": "Camera", "unit": "Cái", "qty": 1, "unit_price": 2592593.0, "amount": 2592593, "vat_rate": 0.08}, {"id": "IMP-020", "date": "2026-04-07", "no": "002177.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "CAM-S31FEP", "name": "Camera IP ngoài trời Imou IPC-S31FEP", "category": "Camera", "unit": "Bộ", "qty": 2, "unit_price": 743518.0, "amount": 1487036, "vat_rate": 0.08}, {"id": "IMP-021", "date": "2026-04-07", "no": "002177.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "CAM-K2MP-3H1WE", "name": "Camera quan sát (IPC-K2MP-3H1WE), phụ kiện", "category": "Camera", "unit": "Bộ", "qty": 2, "unit_price": 514815.5, "amount": 1029631, "vat_rate": 0.08}, {"id": "IMP-022", "date": "2026-04-07", "no": "002177.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "CAM-S7XP-6M0WED", "name": "Camera ip ngoài trời imou IPC-S7XP-6M0WED", "category": "Camera", "unit": "Bộ", "qty": 1, "unit_price": 1088889.0, "amount": 1088889, "vat_rate": 0.08}, {"id": "IMP-023", "date": "2026-04-17", "no": "002508.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "CAM-CS-H3C", "name": "Camera quan sát CS-H3C (3MP,2.8MM,COLOR)", "category": "Camera", "unit": "Cái", "qty": 4, "unit_price": 544444.5, "amount": 2177778, "vat_rate": 0.08}, {"id": "IMP-024", "date": "2026-05-07", "no": "002988.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "CAM-K2MP-3H1WE", "name": "Camera IP trong nhà Imou IPC-K2MP-3H1WE", "category": "Camera", "unit": "Bộ", "qty": 6, "unit_price": 514814.83, "amount": 3088889, "vat_rate": 0.08}, {"id": "IMP-025", "date": "2026-05-07", "no": "002988.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "MEM-KIOXIA-64G", "name": "Thẻ nhớ EXCERIA CL10 U1 dung lượng 64GB Kioxia LMEX1L064GG4", "category": "Thẻ nhớ", "unit": "Chiếc", "qty": 20, "unit_price": 302777.75, "amount": 6055555, "vat_rate": 0.08}, {"id": "IMP-026", "date": "2026-05-22", "no": "003386.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "CAM-K2MP-5H1WE", "name": "Camera IP trong nhà Imou IPC-K2MP-5H1WE", "category": "Camera", "unit": "Bộ", "qty": 2, "unit_price": 574074.0, "amount": 1148148, "vat_rate": 0.08}, {"id": "IMP-027", "date": "2026-05-22", "no": "003386.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "CAM-A32P-PRO", "name": "Camera IP trong nhà Imou IPC-A32P-PRO", "category": "Camera", "unit": "Bộ", "qty": 2, "unit_price": 509259.5, "amount": 1018519, "vat_rate": 0.08}, {"id": "IMP-028", "date": "2026-05-22", "no": "003386.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "CAM-A32EPL", "name": "Camera IP trong nhà Imou IPC-A32EPL-", "category": "Camera", "unit": "Bộ", "qty": 2, "unit_price": 384259.0, "amount": 768518, "vat_rate": 0.08}, {"id": "IMP-029", "date": "2026-05-22", "no": "003386.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "CAM-K7FP-3H0WE", "name": "Camera IP ngoài trời Imou IPC-K7FP-3H0WE", "category": "Camera", "unit": "Bộ", "qty": 1, "unit_price": 787037.0, "amount": 787037, "vat_rate": 0.08}, {"id": "IMP-030", "date": "2026-05-22", "no": "003386.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "CAM-S7XEP-6M0WED", "name": "Camera quan sát IPC-S7XEP-6M0WED; Hiệu Imou", "category": "Camera", "unit": "Cái", "qty": 1, "unit_price": 1166667.0, "amount": 1166667, "vat_rate": 0.08}, {"id": "IMP-031", "date": "2026-05-22", "no": "003386.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "CAM-S7XEP-10M0WED", "name": "Camera quan sát (IPC-S7XEP-10M0WED), phụ kiện", "category": "Camera", "unit": "Bộ", "qty": 1, "unit_price": 1291667.0, "amount": 1291667, "vat_rate": 0.08}, {"id": "IMP-032", "date": "2026-06-09", "no": "003837.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "CAM-H6C-PRO3MP", "name": "Camera quan sát EZVIZ CS-H6C (PRO 3MP,W1)", "category": "Camera", "unit": "Cái", "qty": 5, "unit_price": 347222.4, "amount": 1736112, "vat_rate": 0.08}, {"id": "IMP-033", "date": "2026-06-09", "no": "003837.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "MEM-KIOXIA-64G", "name": "Thẻ nhớ EXCERIA CL10 U1 dung lượng 64GB Kioxia LMEX1L064GG4", "category": "Thẻ nhớ", "unit": "Chiếc", "qty": 5, "unit_price": 276851.8, "amount": 1384259, "vat_rate": 0.08}, {"id": "IMP-034", "date": "2026-06-09", "no": "003837.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "NET-EW300PRO", "name": "Thiết bị thu phát vô tuyến REYEE RG-EW300 PRO", "category": "Thiết bị mạng", "unit": "Cái", "qty": 3, "unit_price": 315740.67, "amount": 947222, "vat_rate": 0.08}, {"id": "IMP-035", "date": "2026-06-09", "no": "003837.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "SOL-GY500W", "name": "Đèn pha led năng lượng mặt trời, model GY-500W", "category": "Năng lượng mặt trời", "unit": "Bộ", "qty": 2, "unit_price": 916666.5, "amount": 1833333, "vat_rate": 0.08}, {"id": "IMP-036", "date": "2026-06-09", "no": "003837.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "NET-TL-MR100", "name": "Thiết bị đầu cuối thông tin di động mặt đất truyền dữ liệu băng rộng hoạt động trong băng tần 2.4 GHz, hiệu TP-LINK, TL-MR100", "category": "Thiết bị mạng", "unit": "Cái", "qty": 1, "unit_price": 650926.0, "amount": 650926, "vat_rate": 0.08}, {"id": "IMP-037", "date": "2026-07-28", "no": "004929.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "CAM-F32FP", "name": "Camera IP ngoài trời Imou IPC-F32FP", "category": "Camera", "unit": "Cái", "qty": 3, "unit_price": 607407.33, "amount": 1822222, "vat_rate": 0.08}, {"id": "IMP-038", "date": "2026-07-28", "no": "004929.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "CAM-S31FEP", "name": "Camera IP ngoài trời Imou IPC-S31FEP", "category": "Camera", "unit": "Bộ", "qty": 3, "unit_price": 657407.33, "amount": 1972222, "vat_rate": 0.08}, {"id": "IMP-039", "date": "2026-07-28", "no": "004929.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "CAM-H6C-PRO3MP", "name": "Camera quan sát EZVIZ CS-H6C (PRO 3MP,W1)", "category": "Camera", "unit": "Cái", "qty": 3, "unit_price": 356481.33, "amount": 1069444, "vat_rate": 0.08}, {"id": "IMP-040", "date": "2026-07-28", "no": "004929.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "MEM-KIOXIA-64G", "name": "Thẻ nhớ EXCERIA CL10 U1 dung lượng 64GB Kioxia LMEX1L064GG4", "category": "Thẻ nhớ", "unit": "Chiếc", "qty": 20, "unit_price": 276851.9, "amount": 5537038, "vat_rate": 0.08}, {"id": "IMP-041", "date": "2026-09-18", "no": "006148.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "SOL-HIMEDIA-40W", "name": "Tấm pin năng lượng mặt trời dùng cho camera Himedia Solar40w14ah", "category": "Năng lượng mặt trời", "unit": "Chiếc", "qty": 1, "unit_price": 1222222.0, "amount": 1222222, "vat_rate": 0.08}, {"id": "IMP-042", "date": "2026-09-18", "no": "006148.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "CAM-A32P-PRO", "name": "Camera quan sát (IPC-A32P-PRO), phụ kiện", "category": "Camera", "unit": "Bộ", "qty": 4, "unit_price": 430000.0, "amount": 1720000, "vat_rate": 0.08}, {"id": "IMP-043", "date": "2026-09-18", "no": "006148.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "MEM-KIOXIA-64G", "name": "Thẻ nhớ EXCERIA CL10 U1 dung lượng 64GB Kioxia LMEX1L064GG4", "category": "Thẻ nhớ", "unit": "Chiếc", "qty": 10, "unit_price": 258555.6, "amount": 2585556, "vat_rate": 0.08}, {"id": "IMP-044", "date": "2026-10-22", "no": "006999.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "MEM-KIOXIA-64G", "name": "Thẻ nhớ EXCERIA CL10 U1 dung lượng 64GB Kioxia LMEX1L064GG4", "category": "Thẻ nhớ", "unit": "Chiếc", "qty": 10, "unit_price": 276851.9, "amount": 2768519, "vat_rate": 0.08}, {"id": "IMP-045", "date": "2026-10-22", "no": "006999.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "CAM-K2MP-3H1WE", "name": "Camera IP trong nhà Imou IPC-K2MP-3H1WE", "category": "Camera", "unit": "Bộ", "qty": 2, "unit_price": 393518.5, "amount": 787037, "vat_rate": 0.08}, {"id": "IMP-046", "date": "2026-10-22", "no": "006999.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "CAM-A32P-PRO", "name": "Camera IP trong nhà Imou IPC-A32P-PRO", "category": "Camera", "unit": "Bộ", "qty": 2, "unit_price": 384259.5, "amount": 768519, "vat_rate": 0.08}, {"id": "IMP-047", "date": "2026-10-22", "no": "006999.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "CAM-C32SP", "name": "Camera IP trong nhà Imou IPC-C32SP", "category": "Camera", "unit": "Bộ", "qty": 2, "unit_price": 330555.5, "amount": 661111, "vat_rate": 0.08}, {"id": "IMP-048", "date": "2026-10-22", "no": "006999.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "CAM-F32P-PRO", "name": "Camera IP ngoài trời Imou IPC-F32P-PRO", "category": "Camera", "unit": "Bộ", "qty": 1, "unit_price": 544444.0, "amount": 544444, "vat_rate": 0.08}, {"id": "IMP-049", "date": "2026-11-17", "no": "007949.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "SOL-GY500W", "name": "Đèn pha led năng lượng mặt trời, model GY-500W", "category": "Năng lượng mặt trời", "unit": "Bộ", "qty": 2, "unit_price": 916666.5, "amount": 1833333, "vat_rate": 0.08}, {"id": "IMP-050", "date": "2026-12-05", "no": "000571.0", "symbol": "1C26TBM", "supplier": "CÔNG TY TNHH BAN MÊ TECHNOLOGY", "tax_id": "", "sku": "CAM-K7F-3M1T-X", "name": "Camera (IPC-K7F-3M1T-X), phụ kiện", "category": "Camera", "unit": "Bộ", "qty": 1, "unit_price": 1750000.0, "amount": 1750000, "vat_rate": 0.08}, {"id": "IMP-051", "date": "2026-12-05", "no": "000571.0", "symbol": "1C26TBM", "supplier": "CÔNG TY TNHH BAN MÊ TECHNOLOGY", "tax_id": "", "sku": "CAM-DH-P3AE-PV-4G", "name": "Camera quay quét DH-P3AE-PV-4G, Hiệu Dahua", "category": "Camera", "unit": "Cái", "qty": 2, "unit_price": 755000.0, "amount": 1510000, "vat_rate": 0.08}, {"id": "IMP-052", "date": "2026-12-14", "no": "008761.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "CAM-S31FEP", "name": "Camera IP ngoài trời Imou IPC-S31FEP", "category": "Camera", "unit": "Bộ", "qty": 3, "unit_price": 656481.33, "amount": 1969444, "vat_rate": 0.08}, {"id": "IMP-053", "date": "2026-12-14", "no": "008761.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "CAM-S51FEP", "name": "Camera ip ngoài trời imou IPC-S51FEP", "category": "Camera", "unit": "Bộ", "qty": 1, "unit_price": 728704.0, "amount": 728704, "vat_rate": 0.08}, {"id": "IMP-054", "date": "2026-12-14", "no": "008761.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "CAM-U7LP-6V0NE", "name": "Camera IP ngoài trời Imou IPC-U7LP-6V0NE", "category": "Camera", "unit": "Bộ", "qty": 1, "unit_price": 1200926.0, "amount": 1200926, "vat_rate": 0.08}, {"id": "IMP-055", "date": "2026-12-14", "no": "008761.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "CAM-F32P-PRO", "name": "Camera IP ngoài trời Imou IPC-F32P-PRO", "category": "Camera", "unit": "Bộ", "qty": 4, "unit_price": 544444.5, "amount": 2177778, "vat_rate": 0.08}, {"id": "IMP-056", "date": "2026-12-14", "no": "008761.0", "symbol": "1C26TMP", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "tax_id": "", "sku": "MEM-HIKSEMI-64G", "name": "Thẻ nhớ Micro SD chưa ghi hiệu HIKSEMI mã HS-TF-D1/64G dùng cho thiết bị di động 64Gb", "category": "Thẻ nhớ", "unit": "Cái", "qty": 10, "unit_price": 263966.7, "amount": 2639667, "vat_rate": 0.08}];
+    const DEFAULT_SKUS = [{"sku": "CAM-S31FEP", "name": "Camera IP ngoài trời Imou IPC-S31FEP", "category": "Camera", "unit": "Bộ", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "latest_price": 656481.33}, {"sku": "CAM-K2MP-3H1WE", "name": "Camera IP trong nhà Imou IPC-K2MP-3H1WE", "category": "Camera", "unit": "Bộ", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "latest_price": 393518.5}, {"sku": "CAM-S7XP-6M0WED", "name": "Camera IP ngoài trời Imou IPC-S7XP-6M0WED", "category": "Camera", "unit": "Bộ", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "latest_price": 1088889.0}, {"sku": "CAM-CS-H3C", "name": "Camera quan sát EZVIZ CS-H3C (3MP, 2.8mm, Color)", "category": "Camera", "unit": "Cái", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "latest_price": 544444.5}, {"sku": "CAM-CS-H3C-1080P", "name": "Camera quan sát EZVIZ CS-H3C (1080P, 2.8mm, Color)", "category": "Camera", "unit": "Cái", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "latest_price": 520370.0}, {"sku": "CAM-B7ED-5M0TEA", "name": "Camera IP ngoài trời Imou IPC-B7ED-5M0TEA-EU/FSP14", "category": "Camera", "unit": "Bộ", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "latest_price": 1744444.5}, {"sku": "CAM-S7XCP-6M1TED", "name": "Camera quan sát Imou IPC-S7XCP-6M1TED-EU", "category": "Camera", "unit": "Bộ", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "latest_price": 1300000.0}, {"sku": "CAM-HANET-HA1000", "name": "Camera trí tuệ nhân tạo HANET AI CAM HA 1000", "category": "Camera", "unit": "Cái", "supplier": "CÔNG TY TNHH CÔNG NGHỆ MAXCOM", "latest_price": 2592593.0}, {"sku": "CAM-K2MP-5H1WE", "name": "Camera IP trong nhà Imou IPC-K2MP-5H1WE", "category": "Camera", "unit": "Bộ", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "latest_price": 574074.0}, {"sku": "CAM-A32P-PRO", "name": "Camera IP trong nhà Imou IPC-A32P-PRO", "category": "Camera", "unit": "Bộ", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "latest_price": 384259.5}, {"sku": "CAM-A32EPL", "name": "Camera IP trong nhà Imou IPC-A32EPL", "category": "Camera", "unit": "Bộ", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "latest_price": 384259.0}, {"sku": "CAM-K7FP-3H0WE", "name": "Camera IP ngoài trời Imou IPC-K7FP-3H0WE", "category": "Camera", "unit": "Bộ", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "latest_price": 787037.0}, {"sku": "CAM-S7XEP-6M0WED", "name": "Camera quan sát Imou IPC-S7XEP-6M0WED", "category": "Camera", "unit": "Cái", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "latest_price": 1166667.0}, {"sku": "CAM-S7XEP-10M0WED", "name": "Camera quan sát Imou IPC-S7XEP-10M0WED", "category": "Camera", "unit": "Bộ", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "latest_price": 1291667.0}, {"sku": "CAM-H6C-PRO3MP", "name": "Camera quan sát EZVIZ CS-H6C (PRO 3MP, W1)", "category": "Camera", "unit": "Cái", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "latest_price": 356481.33}, {"sku": "CAM-F32FP", "name": "Camera IP ngoài trời Imou IPC-F32FP", "category": "Camera", "unit": "Cái", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "latest_price": 607407.33}, {"sku": "CAM-C32SP", "name": "Camera IP trong nhà Imou IPC-C32SP", "category": "Camera", "unit": "Bộ", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "latest_price": 330555.5}, {"sku": "CAM-F32P-PRO", "name": "Camera IP ngoài trời Imou IPC-F32P-PRO", "category": "Camera", "unit": "Bộ", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "latest_price": 544444.5}, {"sku": "CAM-S51FEP", "name": "Camera IP ngoài trời Imou IPC-S51FEP", "category": "Camera", "unit": "Bộ", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "latest_price": 728704.0}, {"sku": "CAM-U7LP-6V0NE", "name": "Camera IP ngoài trời Imou IPC-U7LP-6V0NE", "category": "Camera", "unit": "Bộ", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "latest_price": 1200926.0}, {"sku": "CAM-K7F-3M1T-X", "name": "Camera (IPC-K7F-3M1T-X), phụ kiện", "category": "Camera", "unit": "Bộ", "supplier": "CÔNG TY TNHH BAN MÊ TECHNOLOGY", "latest_price": 1750000.0}, {"sku": "CAM-DH-P3AE-PV-4G", "name": "Camera quay quét Dahua DH-P3AE-PV-4G", "category": "Camera", "unit": "Cái", "supplier": "CÔNG TY TNHH BAN MÊ TECHNOLOGY", "latest_price": 755000.0}, {"sku": "MEM-KIOXIA-64G", "name": "Thẻ nhớ Kioxia EXCERIA CL10 U1 64GB (LMEX1L064GG4)", "category": "Thẻ nhớ", "unit": "Chiếc", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "latest_price": 276851.9}, {"sku": "MEM-HIKSEMI-64G", "name": "Thẻ nhớ MicroSD HIKSEMI HS-TF-D1/64G (64GB)", "category": "Thẻ nhớ", "unit": "Cái", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "latest_price": 263966.7}, {"sku": "NET-EW300PRO", "name": "Thiết bị thu phát vô tuyến Ruijie/Reyee RG-EW300 PRO", "category": "Thiết bị mạng", "unit": "Cái", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "latest_price": 315740.67}, {"sku": "NET-TL-MR100", "name": "Router 4G LTE TP-Link TL-MR100", "category": "Thiết bị mạng", "unit": "Cái", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "latest_price": 650926.0}, {"sku": "NET-TL-MR6400", "name": "Router 4G LTE TP-Link TL-MR6400", "category": "Thiết bị mạng", "unit": "Cái", "supplier": "CÔNG TY TNHH TM-DV THIẾT BỊ CÔNG NGHỆ TIẾN PHÁT", "latest_price": 888889.0}, {"sku": "NET-MB115-4G", "name": "Router 4G LTE Mercusys MB115-4G", "category": "Thiết bị mạng", "unit": "Cái", "supplier": "CÔNG TY TNHH TM-DV THIẾT BỊ CÔNG NGHỆ TIẾN PHÁT", "latest_price": 537037.0}, {"sku": "NET-TL-WN725N", "name": "USB Wifi TP-Link TL-WN725N", "category": "Thiết bị mạng", "unit": "Cái", "supplier": "CÔNG TY TNHH TM-DV THIẾT BỊ CÔNG NGHỆ TIẾN PHÁT", "latest_price": 106481.0}, {"sku": "SW-DS-3E0106MP", "name": "Switch PoE camera Hikvision DS-3E0106MP-35", "category": "Thiết bị mạng", "unit": "Cái", "supplier": "CÔNG TY TNHH BAN MÊ TECHNOLOGY", "latest_price": 250000.0}, {"sku": "SW-DS-3E0110MP", "name": "Switch PoE camera Hikvision DS-3E0110MP-60", "category": "Thiết bị mạng", "unit": "Cái", "supplier": "CÔNG TY TNHH BAN MÊ TECHNOLOGY", "latest_price": 340000.0}, {"sku": "SOL-GY500W", "name": "Đèn pha LED năng lượng mặt trời GY-500W", "category": "Năng lượng mặt trời", "unit": "Bộ", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "latest_price": 916666.5}, {"sku": "SOL-HIMEDIA-40W", "name": "Tấm pin năng lượng mặt trời Himedia Solar40w14ah", "category": "Năng lượng mặt trời", "unit": "Chiếc", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "latest_price": 1222222.0}, {"sku": "OTH-TIGER-BAC", "name": "Bia Tiger Bạc lon 250ml (Thùng 24 lon)", "category": "Khác", "unit": "Thùng", "supplier": "CÔNG TY TNHH TIN HỌC MINH PHÁT", "latest_price": 268182.0}];
+
+    let state = { invoices: [], imports: [], skus: [], sales: [], updatedAt: null };
+    let categoryChartInstance = null;
+
+    function showToast(msg, isError = false) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = 'fixed bottom-5 right-5 z-50 text-white text-sm px-4 py-3 rounded-lg shadow-lg max-w-sm ' + (isError ? 'bg-rose-600' : 'bg-slate-900');
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 4000);
+    }
+
+    function fmtMoney(n) {
+      return Math.round(n || 0).toLocaleString('vi-VN') + ' ₫';
+    }
+
+    function loadState() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.imports) && Array.isArray(parsed.skus)) {
+            state = parsed;
+            if (!Array.isArray(state.sales)) state.sales = [];
+            if (!Array.isArray(state.invoices)) state.invoices = DEFAULT_INVOICES;
+            return;
+          }
+        } catch (e) { console.error(e); }
+      }
+      state = {
+        invoices: JSON.parse(JSON.stringify(DEFAULT_INVOICES)),
+        imports: JSON.parse(JSON.stringify(DEFAULT_IMPORTS)),
+        skus: JSON.parse(JSON.stringify(DEFAULT_SKUS)),
+        sales: [],
+        updatedAt: new Date().toISOString()
+      };
+      saveState();
+    }
+
+    function saveState() {
+      state.updatedAt = new Date().toISOString();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function getInventoryRows() {
+      const importMap = {};
+      state.imports.forEach(item => {
+        if (!importMap[item.sku]) importMap[item.sku] = { qty: 0, amount: 0 };
+        importMap[item.sku].qty += Number(item.qty) || 0;
+        importMap[item.sku].amount += Number(item.amount) || 0;
+      });
+      const salesMap = {};
+      state.sales.forEach(s => {
+        salesMap[s.sku] = (salesMap[s.sku] || 0) + (Number(s.qty) || 0);
+      });
+      return state.skus.map(skuObj => {
+        const imp = importMap[skuObj.sku] || { qty: 0, amount: 0 };
+        const sold = salesMap[skuObj.sku] || 0;
+        const stock = imp.qty - sold;
+        const avgCost = imp.qty > 0 ? imp.amount / imp.qty : (skuObj.latest_price || 0);
+        return { ...skuObj, impQty: imp.qty, impAmount: imp.amount, soldQty: sold, stockQty: stock, avgCost, stockValue: stock * avgCost };
+      });
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('main > section').forEach(s => s.classList.add('hidden'));
+      document.getElementById('view-' + tab).classList.remove('hidden');
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('tab-active'));
+      document.getElementById('tab-' + tab).classList.add('tab-active');
+      if (tab === 'dashboard') renderDashboard();
+      if (tab === 'inventory') renderInventory();
+      if (tab === 'sales') { populateSaleSkuSelect(); renderSales(); }
+      if (tab === 'imports') renderImports();
+    }
+
+    function renderDashboard() {
+      const rows = getInventoryRows();
+      const totalImpVal = state.imports.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+      const totalImpQty = rows.reduce((s, r) => s + r.impQty, 0);
+      const totalSoldQty = rows.reduce((s, r) => s + r.soldQty, 0);
+      const totalStockQty = rows.reduce((s, r) => s + r.stockQty, 0);
+      const totalStockVal = rows.reduce((s, r) => s + r.stockValue, 0);
+      const totalSalesRev = state.sales.reduce((s, x) => s + (Number(x.qty) * Number(x.price)), 0);
+
+      document.getElementById('kpi-import-value').textContent = fmtMoney(totalImpVal);
+      document.getElementById('kpi-invoice-count').textContent = state.invoices.length + ' hóa đơn';
+      document.getElementById('kpi-import-qty').textContent = totalImpQty.toLocaleString('vi-VN');
+      document.getElementById('kpi-sku-count').textContent = state.skus.length + ' mã SKU';
+      document.getElementById('kpi-sold-qty').textContent = totalSoldQty.toLocaleString('vi-VN');
+      document.getElementById('kpi-sales-value').textContent = 'Doanh thu: ' + fmtMoney(totalSalesRev);
+      document.getElementById('kpi-stock-qty').textContent = totalStockQty.toLocaleString('vi-VN');
+      document.getElementById('kpi-stock-value').textContent = 'Giá trị tồn: ' + fmtMoney(totalStockVal);
+
+      const catTotals = {};
+      state.imports.forEach(x => { catTotals[x.category] = (catTotals[x.category] || 0) + (Number(x.amount) || 0); });
+      const labels = Object.keys(catTotals);
+      const data = labels.map(k => catTotals[k]);
+
+      if (categoryChartInstance) categoryChartInstance.destroy();
+      const ctx = document.getElementById('categoryChart').getContext('2d');
+      categoryChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: { labels, datasets: [{ label: 'Giá trị nhập (chưa VAT)', data, backgroundColor: '#1F4E78', borderRadius: 6 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { ticks: { callback: v => (v / 1000000).toFixed(1) + 'M' } } } }
+      });
+
+      const supTotals = {};
+      state.invoices.forEach(inv => {
+        if (!supTotals[inv.supplier]) supTotals[inv.supplier] = { count: 0, total: 0 };
+        supTotals[inv.supplier].count += 1;
+        supTotals[inv.supplier].total += Number(inv.total) || 0;
+      });
+      document.getElementById('supplier-summary').innerHTML = Object.entries(supTotals)
+        .sort((a, b) => b[1].total - a[1].total)
+        .map(([name, info]) => `
+          <div class="p-3 bg-slate-50 rounded-lg border border-slate-200">
+            <div class="font-medium text-slate-800 text-xs">${name}</div>
+            <div class="flex justify-between items-center mt-1">
+              <span class="text-xs text-slate-500">${info.count} hóa đơn</span>
+              <span class="font-bold text-[#1F4E78] text-xs">${fmtMoney(info.total)}</span>
+            </div>
+          </div>
+        `).join('');
+    }
+
+    function populateCatFilter() {
+      const sel = document.getElementById('inv-cat-filter');
+      const cats = [...new Set(state.skus.map(s => s.category))];
+      sel.innerHTML = '<option value="">Tất cả nhóm hàng</option>' + cats.map(c => `<option value="${c}">${c}</option>`).join('');
+    }
+
+    function renderInventory() {
+      const q = (document.getElementById('inv-search').value || '').toLowerCase();
+      const cat = document.getElementById('inv-cat-filter').value;
+      const rows = getInventoryRows().filter(r => (r.sku.toLowerCase().includes(q) || r.name.toLowerCase().includes(q)) && (!cat || r.category === cat));
+      document.getElementById('inv-table-body').innerHTML = rows.map((r, i) => {
+        const stockClass = r.stockQty <= 0 ? 'bg-rose-100 text-rose-700' : (r.stockQty <= 2 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800');
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-3 py-2.5 text-center text-slate-500">${i + 1}</td>
+            <td class="px-3 py-2.5 font-mono text-xs font-semibold text-[#1F4E78]">${r.sku}</td>
+            <td class="px-3 py-2.5 text-slate-800">${r.name}</td>
+            <td class="px-3 py-2.5 text-xs text-slate-600">${r.category}</td>
+            <td class="px-3 py-2.5 text-center text-xs">${r.unit}</td>
+            <td class="px-3 py-2.5 text-right">${r.impQty}</td>
+            <td class="px-3 py-2.5 text-right text-emerald-700 font-medium">${r.soldQty}</td>
+            <td class="px-3 py-2.5 text-right"><span class="badge ${stockClass}">${r.stockQty}</span></td>
+            <td class="px-3 py-2.5 text-right text-xs">${fmtMoney(r.avgCost)}</td>
+            <td class="px-3 py-2.5 text-center">
+              <button onclick="quickSell('${r.sku}')" class="px-2.5 py-1 bg-[#1F4E78] hover:bg-[#16365C] text-white text-xs rounded-md transition" ${r.stockQty <= 0 ? 'disabled style="opacity:0.4"' : ''}>Bán ngay</button>
+            </td>
+          </tr>`;
+      }).join('');
+    }
+
+    function quickSell(sku) {
+      switchTab('sales');
+      document.getElementById('sale-sku').value = sku;
+      onSaleSkuChange();
+      document.getElementById('sale-customer').focus();
+    }
+
+    function populateSaleSkuSelect() {
+      const sel = document.getElementById('sale-sku');
+      sel.innerHTML = getInventoryRows().map(r => `<option value="${r.sku}">${r.sku} — ${r.name} (Tồn: ${r.stockQty})</option>`).join('');
+      onSaleSkuChange();
+    }
+
+    function onSaleSkuChange() {
+      const sku = document.getElementById('sale-sku').value;
+      const row = getInventoryRows().find(r => r.sku === sku);
+      const hint = document.getElementById('sale-stock-hint');
+      if (row) {
+        hint.textContent = `Tồn hiện tại: ${row.stockQty} ${row.unit} | Giá nhập TB (chưa VAT): ${fmtMoney(row.avgCost)}`;
+        document.getElementById('sale-qty').max = Math.max(row.stockQty, 1);
+      }
+    }
+
+    function handleSaleSubmit(e) {
+      e.preventDefault();
+      const sku = document.getElementById('sale-sku').value;
+      const qty = parseInt(document.getElementById('sale-qty').value, 10);
+      const price = parseFloat(document.getElementById('sale-price').value);
+      const customer = document.getElementById('sale-customer').value.trim();
+      const phone = document.getElementById('sale-phone').value.trim();
+      const note = document.getElementById('sale-note').value.trim();
+      const date = document.getElementById('sale-date').value;
+      const row = getInventoryRows().find(r => r.sku === sku);
+      if (!row || qty <= 0) return;
+      if (qty > row.stockQty) { showToast(`Không đủ tồn kho! Hiện chỉ còn ${row.stockQty} ${row.unit}.`, true); return; }
+      state.sales.unshift({ id: 'SALE-' + Date.now(), date, sku, name: row.name, unit: row.unit, qty, price, cost: row.avgCost, customer, phone, note });
+      saveState();
+      e.target.reset();
+      document.getElementById('sale-date').value = new Date().toISOString().split('T')[0];
+      populateSaleSkuSelect();
+      renderSales();
+      showToast('Đã lưu đơn xuất bán thành công!');
+    }
+
+    function deleteSale(id) {
+      if (!confirm('Xóa đơn xuất bán này và hoàn lại tồn kho?')) return;
+      state.sales = state.sales.filter(s => s.id !== id);
+      saveState();
+      populateSaleSkuSelect();
+      renderSales();
+      showToast('Đã xóa đơn xuất bán.');
+    }
+
+    function renderSales() {
+      const q = (document.getElementById('sales-search').value || '').toLowerCase();
+      const list = state.sales.filter(s => s.customer.toLowerCase().includes(q) || (s.phone || '').toLowerCase().includes(q) || s.sku.toLowerCase().includes(q) || s.name.toLowerCase().includes(q));
+      const tbody = document.getElementById('sales-table-body');
+      if (list.length === 0) { tbody.innerHTML = '<tr><td colspan="9" class="px-4 py-8 text-center text-slate-400">Chưa có giao dịch xuất bán nào.</td></tr>'; return; }
+      tbody.innerHTML = list.map(s => {
+        const rev = s.qty * s.price;
+        const profit = rev - (s.qty * (s.cost || 0));
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-3 py-2.5 text-xs whitespace-nowrap">${s.date}</td>
+            <td class="px-3 py-2.5"><div class="font-medium text-slate-800">${s.customer}</div><div class="text-xs text-slate-500">${s.phone || ''}</div></td>
+            <td class="px-3 py-2.5"><div class="font-mono text-xs text-[#1F4E78]">${s.sku}</div><div class="text-xs text-slate-700">${s.name}</div></td>
+            <td class="px-3 py-2.5 text-right font-medium">${s.qty}</td>
+            <td class="px-3 py-2.5 text-right text-xs">${fmtMoney(s.price)}</td>
+            <td class="px-3 py-2.5 text-right font-semibold text-slate-800">${fmtMoney(rev)}</td>
+            <td class="px-3 py-2.5 text-right text-xs font-semibold ${profit >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${fmtMoney(profit)}</td>
+            <td class="px-3 py-2.5 text-xs text-slate-600">${s.note || ''}</td>
+            <td class="px-3 py-2.5 text-center"><button onclick="deleteSale('${s.id}')" class="text-rose-600 hover:underline text-xs">Xóa</button></td>
+          </tr>`;
+      }).join('');
+    }
+
+    function renderImports() {
+      const q = (document.getElementById('imp-search').value || '').toLowerCase();
+      const list = state.imports.filter(x => x.no.toLowerCase().includes(q) || x.supplier.toLowerCase().includes(q) || x.sku.toLowerCase().includes(q) || x.name.toLowerCase().includes(q));
+      document.getElementById('imp-table-body').innerHTML = list.map(x => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-3 py-2 text-xs whitespace-nowrap">${x.date}</td>
+          <td class="px-3 py-2 font-mono text-xs">${x.no}</td>
+          <td class="px-3 py-2 font-mono text-xs">${x.symbol}</td>
+          <td class="px-3 py-2 text-xs">${x.supplier}</td>
+          <td class="px-3 py-2 font-mono text-xs text-[#1F4E78]">${x.sku}</td>
+          <td class="px-3 py-2 text-xs">${x.name}</td>
+          <td class="px-3 py-2 text-right">${x.qty}</td>
+          <td class="px-3 py-2 text-right text-xs">${fmtMoney(x.unit_price)}</td>
+          <td class="px-3 py-2 text-right text-xs font-semibold">${fmtMoney(x.amount)}</td>
+        </tr>`).join('');
+    }
+
+    function checkDuplicateInvoices() {
+      const seen = new Set();
+      const dups = [];
+      state.invoices.forEach(inv => {
+        const key = inv.symbol + '_' + inv.no;
+        if (seen.has(key)) dups.push(key);
+        seen.add(key);
+      });
+      if (dups.length === 0) showToast('✅ Đã kiểm tra ' + state.invoices.length + ' hóa đơn: Không có hóa đơn nào bị trùng!');
+      else showToast('⚠️ Phát hiện hóa đơn trùng: ' + dups.join(', '), true);
+    }
+
+    // ================= GOOGLE DRIVE SYNC + MODAL SO SÁNH =================
+    async function backupToDrive() {
+      const statusEl = document.getElementById('drive-status');
+      try {
+        state.updatedAt = new Date().toISOString();
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        if (statusEl) statusEl.textContent = 'Đang đẩy dữ liệu lên Google Drive...';
+        showToast('Đang đẩy dữ liệu lên Google Drive...');
+        await fetch(DRIVE_API_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(state)
+        });
+        const msg = '✅ Đã đẩy bản sao lưu lên Google Drive lúc ' + new Date(state.updatedAt).toLocaleString('vi-VN') + '.';
+        if (statusEl) statusEl.textContent = msg;
+        showToast(msg);
+      } catch (err) {
+        const errMsg = '❌ Lỗi khi đẩy lên Drive: ' + err.message;
+        if (statusEl) statusEl.textContent = errMsg;
+        showToast(errMsg, true);
+      }
+    }
+
+    function openRestoreModal() {
+      const modal = document.getElementById('modal-restore-drive');
+      const loading = document.getElementById('restore-modal-loading');
+      const errBox = document.getElementById('restore-modal-error');
+      const content = document.getElementById('restore-modal-content');
+      const btnConfirm = document.getElementById('btn-confirm-restore');
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      loading.classList.remove('hidden');
+      errBox.classList.add('hidden');
+      content.classList.add('hidden');
+      btnConfirm.disabled = true;
+
+      // Điền thông tin cục bộ
+      document.getElementById('local-info-time').textContent = state.updatedAt ? new Date(state.updatedAt).toLocaleString('vi-VN') : 'Chưa xác định';
+      document.getElementById('local-info-inv').textContent = (state.invoices || []).length;
+      document.getElementById('local-info-sales').textContent = (state.sales || []).length;
+      document.getElementById('local-info-sku').textContent = (state.skus || []).length;
+
+      // Gọi ?action=info để lấy thông tin phiên bản trên Drive
+      fetch(DRIVE_API_URL + '?action=info')
+        .then(res => res.json())
+        .then(info => {
+          loading.classList.add('hidden');
+          if (!info || info.status === 'empty' || info.status === 'error') {
+            errBox.classList.remove('hidden');
+            document.getElementById('restore-modal-error-msg').textContent = (info && info.message) ? info.message : 'Chưa có file sao lưu nào trên Google Drive.';
+            return;
+          }
+          // Hỗ trợ cả trường hợp Apps Script chưa nâng cấp ?action=info (trả thẳng full JSON)
+          const updatedAt = info.lastUpdated || info.updatedAt;
+          const invCount = info.invoicesCount !== undefined ? info.invoicesCount : (info.invoices ? info.invoices.length : 0);
+          const salesCount = info.salesCount !== undefined ? info.salesCount : (info.sales ? info.sales.length : 0);
+          const skuCount = info.skusCount !== undefined ? info.skusCount : (info.skus ? info.skus.length : 0);
+
+          document.getElementById('drive-info-time').textContent = updatedAt ? new Date(updatedAt).toLocaleString('vi-VN') : 'Không rõ thời gian';
+          document.getElementById('drive-info-inv').textContent = invCount;
+          document.getElementById('drive-info-sales').textContent = salesCount;
+          document.getElementById('drive-info-sku').textContent = skuCount;
+
+          content.classList.remove('hidden');
+          btnConfirm.disabled = false;
+        })
+        .catch(err => {
+          loading.classList.add('hidden');
+          errBox.classList.remove('hidden');
+          document.getElementById('restore-modal-error-msg').textContent = 'Lỗi kết nối đến Google Drive: ' + err.message;
+        });
+    }
+
+    function closeRestoreModal() {
+      const modal = document.getElementById('modal-restore-drive');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function executeRestoreFromDrive() {
+      const btnConfirm = document.getElementById('btn-confirm-restore');
+      btnConfirm.disabled = true;
+      btnConfirm.textContent = 'Đang khôi phục...';
+      try {
+        const res = await fetch(DRIVE_API_URL);
+        const data = await res.json();
+        if (data && (data.status === 'empty' || data.status === 'error')) {
+          showToast(data.message || 'Không có dữ liệu hợp lệ trên Drive.', true);
+          closeRestoreModal();
+          return;
+        }
+        if (!data || !Array.isArray(data.imports) || !Array.isArray(data.skus)) {
+          showToast('❌ Dữ liệu trên Drive không đúng định dạng!', true);
+          closeRestoreModal();
+          return;
+        }
+        state = data;
+        saveState();
+        closeRestoreModal();
+        showToast('✅ Khôi phục từ Google Drive thành công! Đang tải lại...');
+        setTimeout(() => location.reload(), 700);
+      } catch (err) {
+        showToast('❌ Lỗi khi khôi phục: ' + err.message, true);
+        btnConfirm.disabled = false;
+        btnConfirm.textContent = '✅ Đồng ý khôi phục';
+      }
+    }
+
+    // ================= LOCAL JSON / CSV =================
+    function downloadJsonBackup() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'backup_cuongtin_' + new Date().toISOString().split('T')[0] + '.json';
+      a.click();
+      showToast('Đã tải file sao lưu JSON.');
+    }
+
+    function uploadJsonBackup(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (!data || !Array.isArray(data.imports) || !Array.isArray(data.skus)) {
+            showToast('File JSON không đúng định dạng của hệ thống!', true);
+            return;
+          }
+          if (!confirm('Khôi phục file JSON sẽ ghi đè dữ liệu hiện tại. Tiếp tục?')) return;
+          state = data;
+          saveState();
+          showToast('Khôi phục JSON thành công!');
+          setTimeout(() => location.reload(), 600);
+        } catch (err) {
+          showToast('Lỗi đọc JSON: ' + err.message, true);
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function downloadCSV(filename, rows) {
+      const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+    }
+
+    function exportInventoryCSV() {
+      const header = ['Mã hàng', 'Tên hàng hóa', 'Nhóm hàng', 'ĐVT', 'SL Nhập', 'SL Bán', 'SL Tồn', 'ĐG nhập TB'];
+      const rows = getInventoryRows().map(r => [r.sku, r.name, r.category, r.unit, r.impQty, r.soldQty, r.stockQty, Math.round(r.avgCost)]);
+      downloadCSV('Ton_Kho_CuongTin.csv', [header, ...rows]);
+    }
+
+    function exportSalesCSV() {
+      const header = ['Ngày bán', 'Khách hàng', 'SĐT/Địa chỉ', 'Mã hàng', 'Tên hàng', 'SL', 'ĐG bán', 'Thành tiền', 'Ghi chú'];
+      const rows = state.sales.map(s => [s.date, s.customer, s.phone, s.sku, s.name, s.qty, s.price, s.qty * s.price, s.note]);
+      downloadCSV('Ban_Hang_CuongTin.csv', [header, ...rows]);
+    }
+
+    function resetDefaultData() {
+      if (!confirm('Cảnh báo: Thao tác này sẽ xóa toàn bộ đơn xuất bán trên máy này và đặt lại dữ liệu 21 hóa đơn gốc. Tiếp tục?')) return;
+      localStorage.removeItem(STORAGE_KEY);
+      location.reload();
+    }
+
+    // Init
+    loadState();
+    populateCatFilter();
+    document.getElementById('sale-date').value = new Date().toISOString().split('T')[0];
+    renderDashboard();
+  </script>
+</body>
+</html>
