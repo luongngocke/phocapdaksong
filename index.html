@@ -3,542 +3,832 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>LamDongEdu | Nền Tảng Số Giáo Dục Tiên Phong</title>
+    <title>Cổng Ứng Dụng - Trường Tiểu học Ngô Gia Tự</title>
+    <!-- Sử dụng Tailwind CSS cho giao diện -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
-                    },
-                    colors: {
-                        primary: '#059669', // Emerald 600 - Rừng thông
-                        primary_hover: '#047857',
-                        primary_light: '#d1fae5',
-                        secondary: '#2563eb', // Blue 600 - Công nghệ
-                        dark: '#0f172a',
-                    },
-                    boxShadow: {
-                        'soft': '0 10px 40px -10px rgba(0,0,0,0.08)',
-                        'floating': '0 20px 50px -15px rgba(5, 150, 105, 0.15)',
-                    }
-                }
-            }
-        }
-    </script>
+    <!-- Font Inter hỗ trợ tiếng Việt đẹp -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Bộ icon FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
-        body { font-family: 'Plus Jakarta Sans', sans-serif; -webkit-font-smoothing: antialiased; }
-        .gradient-text {
-            background: linear-gradient(135deg, #059669 0%, #2563eb 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
         }
-        .hero-bg {
-            background: linear-gradient(135deg, #f0fdf4 0%, #eff6ff 100%);
-            position: relative;
+        .app-card {
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .app-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 24px -10px rgba(37, 99, 235, 0.25);
+        }
+        /* Hiệu ứng mượt mà cho Modal */
+        .modal-enter {
+            animation: fadeIn 0.2s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        /* Cắt gọn văn bản tối đa 2 dòng */
+        .line-clamp-2 {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
             overflow: hidden;
-        }
-        .hero-bg::before {
-            content: '';
-            position: absolute;
-            top: -50%; right: -20%;
-            width: 800px; height: 800px;
-            border-radius: 50%;
-            background: radial-gradient(circle, rgba(5,150,105,0.05) 0%, rgba(255,255,255,0) 70%);
-            z-index: 0;
-        }
-        .blob-shape {
-            border-radius: 40% 60% 70% 30% / 40% 50% 60% 50%;
-            animation: morph 8s ease-in-out infinite;
-        }
-        @keyframes morph {
-            0%, 100% { border-radius: 40% 60% 70% 30% / 40% 50% 60% 50%; }
-            34% { border-radius: 70% 30% 50% 50% / 30% 30% 70% 70%; }
-            67% { border-radius: 100% 60% 60% 100% / 100% 100% 60% 60%; }
         }
     </style>
 </head>
-<body class="text-gray-700 bg-white">
+<body class="text-slate-800 min-h-screen flex flex-col">
 
-    <!-- HEADER -->
-    <header class="fixed w-full top-0 bg-white/90 backdrop-blur-md border-b border-gray-100 z-50 transition-all duration-300">
-        <div class="container mx-auto px-4 xl:px-8 h-20 flex items-center justify-between">
-            <!-- Logo -->
-            <a href="#" class="flex items-center gap-2">
-                <div class="w-10 h-10 bg-primary rounded-xl flex items-center justify-center text-white text-xl shadow-lg shadow-primary/30">
-                    <i class="fa-solid fa-leaf"></i>
-                </div>
-                <span class="text-2xl font-bold text-dark tracking-tight">LamDong<span class="text-primary">Edu</span></span>
-            </a>
-
-            <!-- Desktop Nav -->
-            <nav class="hidden lg:flex items-center gap-8 font-medium text-gray-600">
-                <a href="#" class="text-primary font-semibold">Trang chủ</a>
-                <a href="#" class="hover:text-primary transition-colors">Công cụ Hỗ trợ</a>
-                <a href="#" class="hover:text-primary transition-colors">Kho Học liệu</a>
-                <a href="#" class="hover:text-primary transition-colors">Tin tức CĐS</a>
-                <a href="#" class="hover:text-primary transition-colors">Liên hệ</a>
-            </nav>
-
-            <!-- Auth Buttons -->
-            <div class="hidden md:flex items-center gap-4">
-                <a href="#" class="text-gray-600 hover:text-primary font-medium">Đăng nhập</a>
-                <a href="#" class="bg-primary hover:bg-primary_hover text-white px-6 py-2.5 rounded-full font-medium transition-all shadow-md shadow-primary/20">Dành cho Giáo viên</a>
-            </div>
-
-            <!-- Mobile menu button -->
-            <button class="lg:hidden text-gray-600 text-2xl">
-                <i class="fa-solid fa-bars"></i>
-            </button>
-        </div>
-    </header>
-
-    <!-- HERO SECTION -->
-    <section class="hero-bg pt-32 pb-20 md:pt-40 md:pb-32 relative">
-        <div class="container mx-auto px-4 xl:px-8 relative z-10">
-            <div class="grid lg:grid-cols-2 gap-12 items-center">
-                
-                <!-- Left Content -->
-                <div class="space-y-6">
-                    <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary_light text-primary font-semibold text-sm">
-                        <span class="relative flex h-3 w-3">
-                          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
-                          <span class="relative inline-flex rounded-full h-3 w-3 bg-primary"></span>
-                        </span>
-                        Hệ sinh thái số mới nhất 2026
+    <!-- Thanh điều hướng trên cùng (Header) -->
+    <header class="bg-gradient-to-r from-blue-700 via-blue-600 to-indigo-700 text-white shadow-lg sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col sm:flex-row justify-between items-center py-4 gap-4">
+                <!-- Logo & Tên trường -->
+                <div class="flex items-center space-x-3 w-full sm:w-auto">
+                    <div class="bg-white/20 p-2.5 rounded-xl backdrop-blur-sm border border-white/20 shrink-0">
+                        <i class="fa-solid fa-graduation-cap text-2xl text-white"></i>
                     </div>
-                    <h1 class="text-4xl md:text-5xl lg:text-6xl font-extrabold text-dark leading-tight">
-                        Kiến tạo tương lai <br>
-                        <span class="gradient-text">Giáo dục số Lâm Đồng</span>
-                    </h1>
-                    <p class="text-lg text-gray-600 max-w-xl">
-                        Nền tảng tích hợp toàn diện hỗ trợ Thầy Cô giáo trong công tác soạn giảng, quản lý học sinh và ứng dụng trí tuệ nhân tạo vào trường học.
-                    </p>
+                    <div>
+                        <h1 class="text-xl sm:text-2xl font-bold tracking-tight uppercase leading-tight">
+                            Trường Tiểu học Ngô Gia Tự
+                        </h1>
+                        <p class="text-sm sm:text-base text-blue-100 font-medium">
+                            <i class="fa-solid fa-location-dot mr-1"></i> Xã Đắk Song, tỉnh Lâm Đồng
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Nút Đăng nhập Quản trị / Trạng thái Admin -->
+                <div class="flex items-center space-x-3 w-full sm:w-auto justify-end">
+                    <div id="adminBadge" class="hidden items-center bg-emerald-500/20 border border-emerald-400/30 text-emerald-100 px-3 py-1.5 rounded-lg text-sm font-medium">
+                        <i class="fa-solid fa-shield-halved mr-2 text-emerald-300"></i>
+                        <span>Chế độ Quản trị</span>
+                    </div>
                     
-                    <ul class="space-y-3 pt-2">
-                        <li class="flex items-center gap-3 text-gray-700">
-                            <i class="fa-solid fa-circle-check text-primary"></i> Tích hợp trực tiếp vnEdu & SMAS
-                        </li>
-                        <li class="flex items-center gap-3 text-gray-700">
-                            <i class="fa-solid fa-circle-check text-primary"></i> Trợ lý AI hỗ trợ soạn giáo án chuẩn BGD
-                        </li>
-                        <li class="flex items-center gap-3 text-gray-700">
-                            <i class="fa-solid fa-circle-check text-primary"></i> Thư viện tài nguyên & SGK điện tử
-                        </li>
-                    </ul>
+                    <button id="btnAddApp" onclick="openAppModal()" class="hidden bg-emerald-500 hover:bg-emerald-600 text-white px-4 py-2 rounded-xl text-sm font-semibold shadow-sm transition flex items-center gap-2 cursor-pointer">
+                        <i class="fa-solid fa-plus"></i>
+                        <span>Thêm ứng dụng</span>
+                    </button>
 
-                    <div class="flex flex-wrap gap-4 pt-4">
-                        <button class="bg-secondary hover:bg-blue-700 text-white px-8 py-3.5 rounded-full font-bold transition-all shadow-lg shadow-secondary/30 flex items-center gap-2">
-                            Khám phá ngay <i class="fa-solid fa-arrow-right"></i>
-                        </button>
-                        <button class="bg-white hover:bg-gray-50 text-dark border border-gray-200 px-8 py-3.5 rounded-full font-bold transition-all flex items-center gap-2">
-                            <i class="fa-regular fa-circle-play text-primary"></i> Xem Video Hướng dẫn
-                        </button>
-                    </div>
-                </div>
+                    <button id="btnConfigApi" onclick="openApiModal()" class="hidden bg-amber-500 hover:bg-amber-600 text-white px-3.5 py-2 rounded-xl text-sm font-semibold shadow-sm transition flex items-center gap-2 cursor-pointer" title="Cấu hình Google Sheet API">
+                        <i class="fa-solid fa-table"></i>
+                        <span class="hidden md:inline">Kết nối Sheet</span>
+                    </button>
 
-                <!-- Right Content (Abstract UI Illustration instead of copyrighted image) -->
-                <div class="relative hidden lg:block">
-                    <!-- Base Blob -->
-                    <div class="absolute inset-0 bg-gradient-to-tr from-primary_light to-blue-100 blob-shape transform scale-110 -z-10"></div>
-                    
-                    <!-- Main Dashboard Card -->
-                    <div class="bg-white p-6 rounded-2xl shadow-floating border border-gray-100 relative z-10 transform hover:-translate-y-2 transition-transform duration-500">
-                        <div class="flex items-center justify-between mb-6 border-b pb-4">
-                            <div class="flex items-center gap-3">
-                                <div class="w-12 h-12 rounded-full bg-blue-50 flex items-center justify-center text-secondary text-xl"><i class="fa-solid fa-chalkboard-user"></i></div>
-                                <div>
-                                    <div class="font-bold text-dark">Lớp 10A1 - Năm học 25/26</div>
-                                    <div class="text-xs text-gray-500">Sĩ số: 45 | GVCN: Nguyễn Văn A</div>
-                                </div>
-                            </div>
-                            <div class="bg-green-100 text-green-700 px-3 py-1 rounded-full text-xs font-bold">Trực tuyến</div>
-                        </div>
-                        
-                        <!-- Mini Chart/Stats -->
-                        <div class="grid grid-cols-3 gap-4 mb-6">
-                            <div class="bg-gray-50 p-3 rounded-xl text-center">
-                                <div class="text-xl font-extrabold text-primary">98%</div>
-                                <div class="text-[10px] text-gray-500 uppercase mt-1">Chuyên cần</div>
-                            </div>
-                            <div class="bg-gray-50 p-3 rounded-xl text-center">
-                                <div class="text-xl font-extrabold text-secondary">8.5</div>
-                                <div class="text-[10px] text-gray-500 uppercase mt-1">Điểm TB</div>
-                            </div>
-                            <div class="bg-gray-50 p-3 rounded-xl text-center">
-                                <div class="text-xl font-extrabold text-purple-600">12</div>
-                                <div class="text-[10px] text-gray-500 uppercase mt-1">Bài giảng</div>
-                            </div>
-                        </div>
+                    <button id="btnLogin" onclick="openLoginModal()" class="bg-white/15 hover:bg-white/25 border border-white/25 text-white px-4 py-2 rounded-xl text-sm font-medium backdrop-blur-sm transition flex items-center gap-2 cursor-pointer">
+                        <i class="fa-solid fa-right-to-bracket"></i>
+                        <span>Đăng nhập Quản trị</span>
+                    </button>
 
-                        <!-- Floating elements -->
-                        <div class="absolute -right-8 top-1/4 bg-white p-4 rounded-xl shadow-xl border border-gray-100 animate-bounce" style="animation-duration: 3s;">
-                            <div class="flex items-center gap-3">
-                                <div class="w-8 h-8 rounded-full bg-orange-100 text-orange-500 flex items-center justify-center"><i class="fa-solid fa-bell"></i></div>
-                                <div class="text-sm font-semibold">Lịch họp tổ bộ môn lúc 14:00</div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-            </div>
-        </div>
-    </section>
-
-    <!-- 4 COLUMNS FEATURE BAR (Overlapping Hero) -->
-    <section class="relative z-20 -mt-10 mb-20 px-4 xl:px-8 container mx-auto">
-        <div class="bg-white rounded-2xl shadow-soft border border-gray-100 p-6 md:p-8">
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 divide-y md:divide-y-0 md:divide-x divide-gray-100">
-                
-                <!-- Item 1 -->
-                <div class="text-center px-4 pt-4 md:pt-0">
-                    <div class="w-16 h-16 mx-auto bg-blue-50 rounded-2xl flex items-center justify-center mb-4 transform hover:scale-110 transition-transform">
-                        <i class="fa-solid fa-laptop-code text-3xl text-secondary"></i>
-                    </div>
-                    <h3 class="font-bold text-dark text-lg mb-2">Soạn Giảng AI</h3>
-                    <p class="text-sm text-gray-500 mb-4">Tự động hóa kịch bản bài giảng bằng Trí tuệ nhân tạo.</p>
-                    <a href="#" class="text-secondary font-semibold text-sm hover:underline">Sử dụng ngay</a>
-                </div>
-
-                <!-- Item 2 -->
-                <div class="text-center px-4 pt-4 md:pt-0">
-                    <div class="w-16 h-16 mx-auto bg-green-50 rounded-2xl flex items-center justify-center mb-4 transform hover:scale-110 transition-transform">
-                        <i class="fa-solid fa-book-open-reader text-3xl text-primary"></i>
-                    </div>
-                    <h3 class="font-bold text-dark text-lg mb-2">Kho Học Liệu Số</h3>
-                    <p class="text-sm text-gray-500 mb-4">Hàng ngàn giáo án, bài giảng E-learning chuẩn hóa.</p>
-                    <a href="#" class="text-primary font-semibold text-sm hover:underline">Khám phá</a>
-                </div>
-
-                <!-- Item 3 -->
-                <div class="text-center px-4 pt-4 md:pt-0">
-                    <div class="w-16 h-16 mx-auto bg-orange-50 rounded-2xl flex items-center justify-center mb-4 transform hover:scale-110 transition-transform">
-                        <i class="fa-solid fa-users-viewfinder text-3xl text-orange-500"></i>
-                    </div>
-                    <h3 class="font-bold text-dark text-lg mb-2">Quản Lý Học Sinh</h3>
-                    <p class="text-sm text-gray-500 mb-4">Đồng bộ Sổ liên lạc điện tử & điểm danh thông minh.</p>
-                    <a href="#" class="text-orange-500 font-semibold text-sm hover:underline">Vào App</a>
-                </div>
-
-                <!-- Item 4 -->
-                <div class="text-center px-4 pt-4 md:pt-0">
-                    <div class="w-16 h-16 mx-auto bg-purple-50 rounded-2xl flex items-center justify-center mb-4 transform hover:scale-110 transition-transform">
-                        <i class="fa-solid fa-file-signature text-3xl text-purple-600"></i>
-                    </div>
-                    <h3 class="font-bold text-dark text-lg mb-2">Chấm Thi Tự Động</h3>
-                    <p class="text-sm text-gray-500 mb-4">Chấm trắc nghiệm qua Camera điện thoại tốc độ cao.</p>
-                    <a href="#" class="text-purple-600 font-semibold text-sm hover:underline">Tải ứng dụng</a>
-                </div>
-
-            </div>
-        </div>
-    </section>
-
-    <!-- DETAILED SECTIONS (ZIG-ZAG) -->
-    <section class="py-16 bg-white overflow-hidden">
-        
-        <div class="text-center mb-16">
-            <span class="text-primary font-bold uppercase tracking-wider text-sm">Về Nền Tảng</span>
-            <h2 class="text-3xl md:text-4xl font-extrabold text-dark mt-2">Hệ sinh thái dành riêng cho Giáo viên</h2>
-            <div class="w-20 h-1 bg-primary mx-auto mt-6 rounded-full"></div>
-        </div>
-
-        <!-- Detail Row 1 -->
-        <div class="container mx-auto px-4 xl:px-8 mb-24">
-            <div class="grid md:grid-cols-2 gap-12 items-center">
-                <div class="order-2 md:order-1">
-                    <h3 class="text-3xl font-bold text-dark mb-4">Tài nguyên số phong phú, cập nhật liên tục</h3>
-                    <p class="text-gray-600 mb-6 text-lg">
-                        LamDongEdu cung cấp kho dữ liệu khổng lồ bao gồm Sách giáo khoa điện tử 3 bộ (Kết nối tri thức, Chân trời sáng tạo, Cánh diều), giáo án Word, bài giảng PowerPoint và các trò chơi tương tác (Quizizz, Kahoot) đã được phân loại theo từng cấp học tại tỉnh.
-                    </p>
-                    <ul class="space-y-4 mb-8">
-                        <li class="flex items-start gap-3">
-                            <div class="mt-1 bg-green-100 text-primary p-1 rounded"><i class="fa-solid fa-check text-sm"></i></div>
-                            <div>
-                                <h4 class="font-bold text-dark">Kiểm duyệt chặt chẽ</h4>
-                                <p class="text-sm text-gray-500">Tài liệu được hội đồng chuyên môn Sở GD&ĐT thẩm định.</p>
-                            </div>
-                        </li>
-                        <li class="flex items-start gap-3">
-                            <div class="mt-1 bg-green-100 text-primary p-1 rounded"><i class="fa-solid fa-check text-sm"></i></div>
-                            <div>
-                                <h4 class="font-bold text-dark">Tải xuống miễn phí</h4>
-                                <p class="text-sm text-gray-500">Đặc quyền dành riêng cho tài khoản email @lamdong.edu.vn.</p>
-                            </div>
-                        </li>
-                    </ul>
-                    <a href="#" class="inline-flex bg-dark hover:bg-gray-800 text-white px-6 py-3 rounded-full font-semibold transition-colors">
-                        Truy cập Thư viện <i class="fa-solid fa-arrow-right ml-2 mt-1"></i>
-                    </a>
-                </div>
-                
-                <div class="order-1 md:order-2 relative">
-                    <!-- Abstract representation instead of photo -->
-                    <div class="w-full aspect-video bg-gray-100 rounded-2xl shadow-xl overflow-hidden border border-gray-200 relative flex items-center justify-center bg-gradient-to-br from-indigo-50 to-blue-100">
-                        <i class="fa-solid fa-photo-film text-6xl text-gray-300 absolute"></i>
-                        <img src="https://placehold.co/800x500/e0e7ff/4f46e5?text=Giao+Dien+Kho+Hoc+Lieu" alt="Kho Học Liệu" class="w-full h-full object-cover opacity-90 mix-blend-multiply">
-                    </div>
-                    <!-- Decorative element -->
-                    <div class="absolute -bottom-6 -left-6 bg-white p-4 rounded-xl shadow-lg border border-gray-100 flex items-center gap-4">
-                        <div class="text-3xl font-black text-secondary">50k+</div>
-                        <div class="text-sm text-gray-500 leading-tight">Tài liệu<br>hiện có</div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Detail Row 2 -->
-        <div class="container mx-auto px-4 xl:px-8">
-            <div class="grid md:grid-cols-2 gap-16 items-center">
-                <div class="relative">
-                    <div class="w-full aspect-[4/3] bg-gray-100 rounded-2xl shadow-xl overflow-hidden border border-gray-200 flex items-center justify-center bg-gradient-to-tr from-green-50 to-emerald-100">
-                         <img src="https://placehold.co/800x600/d1fae5/059669?text=Giao+Dien+App+Mobile" alt="App Mobile" class="w-full h-full object-cover opacity-90 mix-blend-multiply">
-                    </div>
-                    <div class="absolute -top-6 -right-6 w-32 h-32 bg-secondary rounded-full mix-blend-multiply filter blur-3xl opacity-30"></div>
-                </div>
-
-                <div>
-                    <h3 class="text-3xl font-bold text-dark mb-4">Tương tác và Đánh giá học sinh trực tiếp trên Mobile</h3>
-                    <p class="text-gray-600 mb-6 text-lg">
-                        Ứng dụng di động LamDongEdu giúp Thầy Cô dễ dàng nhập điểm, ghi sổ đầu bài điện tử và gửi thông báo trực tiếp đến Phụ huynh chỉ với vài thao tác chạm.
-                    </p>
-                    <p class="text-sm text-gray-500 mb-8 italic">
-                        * Phiên bản App dành riêng cho cán bộ giáo viên tỉnh Lâm Đồng đã có mặt trên 2 nền tảng.
-                    </p>
-                    
-                    <div class="flex gap-4">
-                        <a href="#" class="bg-black text-white px-5 py-2.5 rounded-lg flex items-center gap-3 hover:bg-gray-800 transition">
-                            <i class="fa-brands fa-apple text-2xl"></i>
-                            <div class="text-left">
-                                <div class="text-[10px] uppercase opacity-70">Tải trên</div>
-                                <div class="text-sm font-bold leading-none">App Store</div>
-                            </div>
-                        </a>
-                        <a href="#" class="bg-black text-white px-5 py-2.5 rounded-lg flex items-center gap-3 hover:bg-gray-800 transition">
-                            <i class="fa-brands fa-google-play text-xl text-green-400"></i>
-                            <div class="text-left">
-                                <div class="text-[10px] uppercase opacity-70">Tải trên</div>
-                                <div class="text-sm font-bold leading-none">Google Play</div>
-                            </div>
-                        </a>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-    </section>
-
-    <!-- MIDDLE BANNER (Blue section) -->
-    <section class="bg-secondary py-12 relative overflow-hidden">
-        <div class="absolute inset-0 opacity-10" style="background-image: radial-gradient(circle at 2px 2px, white 1px, transparent 0); background-size: 32px 32px;"></div>
-        <div class="container mx-auto px-4 text-center relative z-10 flex flex-col md:flex-row items-center justify-center gap-6">
-            <h2 class="text-2xl md:text-3xl font-bold text-white">LỚP HỌC TRỰC TUYẾN - MICROSOFT TEAMS</h2>
-            <a href="#" class="bg-white text-secondary px-8 py-2 rounded-full font-bold shadow-lg hover:bg-gray-50 transition">Vào lớp ngay</a>
-        </div>
-    </section>
-
-    <!-- HIGHLIGHT PRODUCTS -->
-    <section class="py-20 bg-gray-50">
-        <div class="container mx-auto px-4 xl:px-8">
-            <div class="text-center mb-12">
-                <span class="text-secondary font-bold uppercase tracking-wider text-sm">Nổi bật</span>
-                <h2 class="text-3xl font-extrabold text-dark mt-2">Sản Phẩm Cốt Lõi</h2>
-            </div>
-
-            <div class="grid md:grid-cols-2 gap-8 max-w-5xl mx-auto">
-                <!-- Product 1 -->
-                <div class="group relative rounded-2xl overflow-hidden shadow-lg aspect-video cursor-pointer">
-                    <img src="https://placehold.co/800x450/1e293b/38bdf8?text=Khoa+Hoc+E-learning" alt="E-learning" class="w-full h-full object-cover transition duration-500 group-hover:scale-105">
-                    <div class="absolute inset-0 bg-gradient-to-t from-gray-900 via-gray-900/40 to-transparent"></div>
-                    <div class="absolute bottom-0 left-0 p-6 md:p-8">
-                        <h3 class="text-2xl font-bold text-white mb-2">Hệ thống LMS Lâm Đồng</h3>
-                        <p class="text-gray-300 text-sm md:text-base">Nền tảng quản lý học tập trực tuyến, hỗ trợ giao bài tập và kiểm tra định kỳ.</p>
-                    </div>
-                </div>
-
-                <!-- Product 2 -->
-                <div class="group relative rounded-2xl overflow-hidden shadow-lg aspect-video cursor-pointer">
-                    <img src="https://placehold.co/800x450/7f1d1d/f87171?text=Hanh+Chinh+Cong" alt="Network" class="w-full h-full object-cover transition duration-500 group-hover:scale-105">
-                    <div class="absolute inset-0 bg-gradient-to-t from-red-900 via-red-900/40 to-transparent"></div>
-                    <div class="absolute bottom-0 left-0 p-6 md:p-8">
-                        <h3 class="text-2xl font-bold text-white mb-2">Cổng Hành Chính Điện Tử</h3>
-                        <p class="text-gray-300 text-sm md:text-base">Xử lý văn bản, điều hành tác nghiệp nội bộ liên thông toàn Sở GD&ĐT.</p>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- SUPPORT TEAM / ADVISORS -->
-    <section class="py-20 bg-white">
-        <div class="container mx-auto px-4 xl:px-8">
-            <div class="text-center mb-16">
-                <span class="text-primary font-bold uppercase tracking-wider text-sm">Hỗ trợ</span>
-                <h2 class="text-3xl font-extrabold text-dark mt-2">Đội ngũ Kỹ thuật Cốt cán</h2>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-8 max-w-4xl mx-auto text-center">
-                
-                <!-- Person 1 -->
-                <div>
-                    <div class="w-40 h-40 mx-auto rounded-2xl bg-blue-100 overflow-hidden mb-4 p-1 shadow-md">
-                        <img src="https://placehold.co/200x200/93c5fd/1e3a8a?text=Avatar+1" alt="NV" class="w-full h-full object-cover rounded-xl">
-                    </div>
-                    <h4 class="font-bold text-lg text-dark">Thầy Lê Tiến Đạt</h4>
-                    <p class="text-sm text-gray-500">Chuyên viên CNTT Sở GD&ĐT</p>
-                    <p class="text-xs text-gray-400 mt-2">Phụ trách: Hệ thống SMAS, CSDL Ngành</p>
-                </div>
-
-                <!-- Person 2 -->
-                <div>
-                    <div class="w-40 h-40 mx-auto rounded-2xl bg-green-100 overflow-hidden mb-4 p-1 shadow-md">
-                        <img src="https://placehold.co/200x200/86efac/14532d?text=Avatar+2" alt="NV" class="w-full h-full object-cover rounded-xl">
-                    </div>
-                    <h4 class="font-bold text-lg text-dark">Cô Nguyễn T. Thu Thủy</h4>
-                    <p class="text-sm text-gray-500">Tổ trưởng Tổ Đào tạo số</p>
-                    <p class="text-xs text-gray-400 mt-2">Phụ trách: Học liệu điện tử, Tập huấn AI</p>
-                </div>
-
-                <!-- Person 3 -->
-                <div class="sm:col-span-2 md:col-span-1">
-                    <div class="w-40 h-40 mx-auto rounded-2xl bg-orange-100 overflow-hidden mb-4 p-1 shadow-md">
-                        <img src="https://placehold.co/200x200/fdba74/7c2d12?text=Avatar+3" alt="NV" class="w-full h-full object-cover rounded-xl">
-                    </div>
-                    <h4 class="font-bold text-lg text-dark">KS. Trần Trọng Hùng</h4>
-                    <p class="text-sm text-gray-500">Quản trị Hệ thống Server</p>
-                    <p class="text-xs text-gray-400 mt-2">Phụ trách: Mạng, Microsoft 365, Teams</p>
-                </div>
-
-            </div>
-        </div>
-    </section>
-
-    <!-- NEWS & EVENTS SECTION -->
-    <section class="py-20 bg-gray-50 border-t border-gray-100">
-        <div class="container mx-auto px-4 xl:px-8">
-            <div class="text-center mb-12">
-                <span class="text-secondary font-bold uppercase tracking-wider text-sm">Tin tức</span>
-                <h2 class="text-3xl font-extrabold text-dark mt-2">Sự kiện nổi bật</h2>
-            </div>
-
-            <div class="grid lg:grid-cols-12 gap-8 max-w-6xl mx-auto">
-                
-                <!-- Main News (Left) -->
-                <div class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden group">
-                    <div class="h-64 sm:h-80 w-full overflow-hidden">
-                        <img src="https://placehold.co/800x500/e2e8f0/475569?text=Hinh+Anh+Hoi+Thao" alt="Hội thảo" class="w-full h-full object-cover transition duration-500 group-hover:scale-105">
-                    </div>
-                    <div class="p-6">
-                        <div class="text-sm text-primary font-bold mb-2">04 Tháng 10, 2026</div>
-                        <h3 class="text-xl md:text-2xl font-bold text-dark mb-3 hover:text-primary transition-colors cursor-pointer">
-                            Lâm Đồng tổ chức Hội thảo tập huấn ứng dụng AI trong quản lý giáo dục và soạn giảng.
-                        </h3>
-                        <p class="text-gray-600 line-clamp-3">Sáng nay, Sở Giáo dục và Đào tạo tỉnh Lâm Đồng phối hợp cùng các đối tác công nghệ tổ chức buổi tập huấn chuyên sâu cho hơn 300 Hiệu trưởng và Giáo viên cốt cán toàn tỉnh về việc sử dụng công cụ Trí tuệ nhân tạo (AI)...</p>
-                    </div>
-                </div>
-
-                <!-- Side News List (Right) -->
-                <div class="lg:col-span-5 flex flex-col justify-between gap-4">
-                    
-                    <!-- Side Item 1 -->
-                    <div class="flex gap-4 bg-white p-4 rounded-xl shadow-sm border border-gray-100 hover:shadow-md transition">
-                        <img src="https://placehold.co/200x150/e2e8f0/64748b?text=Tin+1" class="w-32 h-24 object-cover rounded-lg">
-                        <div class="flex-1">
-                            <h4 class="font-bold text-dark text-sm leading-snug hover:text-primary cursor-pointer line-clamp-2">Khai mạc cuộc thi Thiết kế Bài giảng E-learning cấp Tỉnh năm học 2025-2026</h4>
-                            <div class="text-xs text-gray-500 mt-2">01/10/2026</div>
-                        </div>
-                    </div>
-
-                    <!-- Side Item 2 -->
-                    <div class="flex gap-4 bg-white p-4 rounded-xl shadow-sm border border-gray-100 hover:shadow-md transition">
-                        <img src="https://placehold.co/200x150/e2e8f0/64748b?text=Tin+2" class="w-32 h-24 object-cover rounded-lg">
-                        <div class="flex-1">
-                            <h4 class="font-bold text-dark text-sm leading-snug hover:text-primary cursor-pointer line-clamp-2">100% Trường học tại TP. Đà Lạt hoàn thành đồng bộ dữ liệu Sổ điểm vnEdu</h4>
-                            <div class="text-xs text-gray-500 mt-2">28/09/2026</div>
-                        </div>
-                    </div>
-
-                    <!-- Side Item 3 -->
-                    <div class="flex gap-4 bg-white p-4 rounded-xl shadow-sm border border-gray-100 hover:shadow-md transition">
-                        <img src="https://placehold.co/200x150/e2e8f0/64748b?text=Tin+3" class="w-32 h-24 object-cover rounded-lg">
-                        <div class="flex-1">
-                            <h4 class="font-bold text-dark text-sm leading-snug hover:text-primary cursor-pointer line-clamp-2">Nâng cấp đường truyền mạng nội bộ cho các trường THCS vùng ven</h4>
-                            <div class="text-xs text-gray-500 mt-2">25/09/2026</div>
-                        </div>
-                    </div>
-
-                    <a href="#" class="text-center bg-gray-200 hover:bg-gray-300 text-dark font-semibold py-3 rounded-xl transition mt-2">
-                        Xem tất cả tin tức
-                    </a>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- FOOTER / CTA -->
-    <footer class="bg-dark text-gray-300">
-        <!-- Top CTA Banner -->
-        <div class="bg-primary pt-10 pb-10">
-            <div class="container mx-auto px-4 text-center">
-                <h3 class="text-2xl font-bold text-white mb-6">ĐĂNG KÝ NHẬN TÀI LIỆU SỐ & THÔNG BÁO TẬP HUẤN</h3>
-                <div class="max-w-2xl mx-auto flex flex-col sm:flex-row gap-3 justify-center items-center">
-                    <input type="email" placeholder="Nhập email nội bộ (@lamdong.edu.vn)" class="w-full sm:w-2/3 px-4 py-3 rounded-full text-gray-800 outline-none focus:ring-4 focus:ring-primary_light">
-                    <button class="w-full sm:w-auto bg-amber-500 hover:bg-amber-600 text-white font-bold px-8 py-3 rounded-full transition shadow-lg text-nowrap">
-                        Đăng ký ngay
+                    <button id="btnLogout" onclick="logoutAdmin()" class="hidden bg-rose-500/80 hover:bg-rose-600 text-white px-4 py-2 rounded-xl text-sm font-medium transition flex items-center gap-2 cursor-pointer">
+                        <i class="fa-solid fa-right-from-bracket"></i>
+                        <span>Đăng xuất</span>
                     </button>
                 </div>
             </div>
         </div>
+    </header>
 
-        <!-- Main Footer Links -->
-        <div class="container mx-auto px-4 py-12 border-b border-gray-800">
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
-                <div>
-                    <a href="#" class="flex items-center gap-2 mb-4">
-                        <div class="w-8 h-8 bg-white rounded-lg flex items-center justify-center text-primary text-lg">
-                            <i class="fa-solid fa-leaf"></i>
-                        </div>
-                        <span class="text-xl font-bold text-white">LamDongEdu</span>
-                    </a>
-                    <p class="text-sm text-gray-400 leading-relaxed mb-4">
-                        Cổng thông tin Điện tử - Hỗ trợ Chuyển đổi số Giáo dục tỉnh Lâm Đồng. Vận hành bởi Tổ Công nghệ Thông tin.
-                    </p>
-                    <div class="flex gap-4">
-                        <a href="#" class="w-8 h-8 rounded-full bg-gray-800 flex items-center justify-center hover:bg-primary transition"><i class="fa-brands fa-facebook-f"></i></a>
-                        <a href="#" class="w-8 h-8 rounded-full bg-gray-800 flex items-center justify-center hover:bg-primary transition"><i class="fa-brands fa-youtube"></i></a>
-                    </div>
+    <!-- Phần Nội dung chính -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        
+        <!-- Thanh lọc danh mục dạng nút bo tròn có icon (giống ảnh mẫu) -->
+        <div class="mb-6">
+            <div class="flex flex-wrap items-center gap-2.5" id="categoryFilters">
+                <!-- Các nút danh mục sẽ được render bằng JS -->
+            </div>
+        </div>
+
+        <!-- Thanh tìm kiếm gọn gàng -->
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-4 mb-6">
+            <div class="relative w-full sm:w-[420px]">
+                <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                <input type="text" id="searchInput" oninput="renderApps()" placeholder="Tìm kiếm phần mềm (vd: vnEdu, CSDL, kiểm định...)"
+                    class="w-full pl-11 pr-4 py-2.5 bg-white border border-slate-300 rounded-xl text-base focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-sm">
+            </div>
+            <p class="text-base text-slate-600 font-medium w-full sm:w-auto text-right flex items-center justify-end gap-2">
+                <span id="syncStatus" class="hidden text-xs bg-blue-50 text-blue-600 px-2.5 py-1 rounded-full font-medium items-center gap-1.5">
+                    <i class="fa-solid fa-arrows-rotate fa-spin"></i> Đang đồng bộ Sheet...
+                </span>
+                <span>Đang hiển thị <span id="appCount" class="text-blue-600 font-bold">0</span> ứng dụng</span>
+            </p>
+        </div>
+
+        <!-- Lưới hiển thị các Ứng dụng (4 cột trên màn hình lớn giống ảnh mẫu) -->
+        <div id="appsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+            <!-- Nội dung thẻ ứng dụng sẽ được sinh tự động bằng JavaScript -->
+        </div>
+
+        <!-- Hiệu ứng đang tải dữ liệu (Skeleton Loading) -->
+        <div id="loadingSkeleton" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+            <div class="bg-white rounded-2xl border border-slate-200/80 overflow-hidden shadow-sm animate-pulse">
+                <div class="aspect-[16/9] bg-slate-200"></div>
+                <div class="p-4 space-y-3">
+                    <div class="h-5 bg-slate-200 rounded-lg w-4/5"></div>
+                    <div class="h-4 bg-slate-200 rounded-lg w-full"></div>
+                    <div class="h-4 bg-slate-200 rounded-lg w-2/3"></div>
+                    <div class="h-10 bg-slate-200 rounded-xl w-full mt-4"></div>
                 </div>
-
-                <div>
-                    <h4 class="text-white font-bold mb-4 uppercase text-sm tracking-wider">Liên kết nhanh</h4>
-                    <ul class="space-y-2 text-sm">
-                        <li><a href="#" class="hover:text-primary transition">Trang chủ Sở GD&ĐT Lâm Đồng</a></li>
-                        <li><a href="#" class="hover:text-primary transition">Hệ thống vnEdu</a></li>
-                        <li><a href="#" class="hover:text-primary transition">Cơ sở dữ liệu Ngành</a></li>
-                        <li><a href="#" class="hover:text-primary transition">Hỗ trợ kỹ thuật IT</a></li>
-                    </ul>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200/80 overflow-hidden shadow-sm animate-pulse">
+                <div class="aspect-[16/9] bg-slate-200"></div>
+                <div class="p-4 space-y-3">
+                    <div class="h-5 bg-slate-200 rounded-lg w-3/4"></div>
+                    <div class="h-4 bg-slate-200 rounded-lg w-full"></div>
+                    <div class="h-4 bg-slate-200 rounded-lg w-1/2"></div>
+                    <div class="h-10 bg-slate-200 rounded-xl w-full mt-4"></div>
                 </div>
-
-                <div>
-                    <h4 class="text-white font-bold mb-4 uppercase text-sm tracking-wider">Liên hệ</h4>
-                    <ul class="space-y-3 text-sm">
-                        <li class="flex gap-3"><i class="fa-solid fa-location-dot mt-1 text-primary"></i> 03 Trần Phú, Phường 3, TP. Đà Lạt, Lâm Đồng</li>
-                        <li class="flex gap-3"><i class="fa-solid fa-phone text-primary"></i> 0263.3123.456</li>
-                        <li class="flex gap-3"><i class="fa-solid fa-envelope text-primary"></i> hotro.it@lamdong.edu.vn</li>
-                    </ul>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200/80 overflow-hidden shadow-sm animate-pulse hidden lg:block">
+                <div class="aspect-[16/9] bg-slate-200"></div>
+                <div class="p-4 space-y-3">
+                    <div class="h-5 bg-slate-200 rounded-lg w-5/6"></div>
+                    <div class="h-4 bg-slate-200 rounded-lg w-full"></div>
+                    <div class="h-4 bg-slate-200 rounded-lg w-3/4"></div>
+                    <div class="h-10 bg-slate-200 rounded-xl w-full mt-4"></div>
+                </div>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200/80 overflow-hidden shadow-sm animate-pulse hidden xl:block">
+                <div class="aspect-[16/9] bg-slate-200"></div>
+                <div class="p-4 space-y-3">
+                    <div class="h-5 bg-slate-200 rounded-lg w-2/3"></div>
+                    <div class="h-4 bg-slate-200 rounded-lg w-full"></div>
+                    <div class="h-4 bg-slate-200 rounded-lg w-4/5"></div>
+                    <div class="h-10 bg-slate-200 rounded-xl w-full mt-4"></div>
                 </div>
             </div>
         </div>
 
-        <!-- Copyright -->
-        <div class="text-center py-6 text-sm text-gray-500">
-            &copy; 2026 LamDongEdu. Thiết kế để hỗ trợ nghiệp vụ Giáo viên. (Demo phi thương mại)
+        <!-- Trạng thái trống khi không tìm thấy kết quả -->
+        <div id="emptyState" class="hidden flex-col items-center justify-center py-16 text-center bg-white rounded-2xl border border-dashed border-slate-300 mt-4">
+            <div class="bg-slate-100 p-4 rounded-full mb-4">
+                <i class="fa-solid fa-folder-open text-3xl text-slate-400"></i>
+            </div>
+            <h3 class="text-lg font-semibold text-slate-700">Không tìm thấy ứng dụng nào</h3>
+            <p class="text-sm text-slate-500 mt-1 max-w-md">Thử tìm kiếm với từ khóa khác hoặc chọn danh mục "Tất cả".</p>
+        </div>
+    </main>
+
+    <!-- Chân trang (Footer) -->
+    <footer class="bg-white border-t border-slate-200 mt-12 py-6">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row justify-between items-center gap-4 text-sm text-slate-500">
+            <p>© 2026 <strong>Trường Tiểu học Ngô Gia Tự</strong> - Xã Đắk Song, tỉnh Lâm Đồng.</p>
+            <p class="flex items-center gap-2">
+                <i class="fa-solid fa-shield-cat text-blue-600"></i> Hệ thống quản lý liên kết nội bộ
+            </p>
         </div>
     </footer>
 
+    <!-- ==================== MODAL ĐĂNG NHẬP QUẢN TRỊ ==================== -->
+    <div id="loginModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 modal-enter">
+            <div class="flex justify-between items-center mb-5">
+                <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                    <i class="fa-solid fa-lock text-blue-600"></i> Đăng nhập Quản trị
+                </h3>
+                <button onclick="closeLoginModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+
+            <form onsubmit="handleLogin(event)" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Mã PIN Quản trị</label>
+                    <input type="password" id="pinInput" inputmode="numeric" required placeholder="Nhập mã PIN..."
+                        class="w-full px-4 py-2.5 border border-slate-300 rounded-xl text-base text-center tracking-widest focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <p id="loginError" class="text-xs text-rose-600 font-medium hidden">
+                    <i class="fa-solid fa-triangle-exclamation mr-1"></i> Mã PIN không chính xác!
+                </p>
+                <div class="flex justify-end gap-3 pt-2">
+                    <button type="button" onclick="closeLoginModal()" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition">Hủy</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition">Đăng nhập</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL THÊM / SỬA ỨNG DỤNG ==================== -->
+    <div id="appModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full p-6 modal-enter max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-center mb-5">
+                <h3 id="appModalTitle" class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                    <i class="fa-solid fa-plus-circle text-emerald-600"></i> Thêm ứng dụng mới
+                </h3>
+                <button onclick="closeAppModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+
+            <form onsubmit="handleSaveApp(event)" class="space-y-4">
+                <input type="hidden" id="editAppId">
+                
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Tên phần mềm / Ứng dụng <span class="text-rose-500">*</span></label>
+                    <input type="text" id="appNameInput" required placeholder="Vd: Hệ thống vnEdu"
+                        class="w-full px-4 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Đường dẫn truy cập (URL) <span class="text-rose-500">*</span></label>
+                    <input type="url" id="appUrlInput" required placeholder="https://vnedu.vn"
+                        class="w-full px-4 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Link ảnh đại diện / banner (tùy chọn)</label>
+                    <input type="url" id="appImageInput" oninput="updateImagePreview(this.value)" placeholder="Dán link ảnh (https://...) để dễ phân biệt"
+                        class="w-full px-4 py-2.5 border border-slate-300 rounded-xl text-base focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <div id="imagePreviewContainer" class="hidden mt-2.5 relative rounded-xl overflow-hidden border border-slate-200 aspect-[16/9] bg-slate-50">
+                        <img id="imagePreview" src="" alt="Xem trước ảnh đại diện" class="w-full h-full object-cover" onerror="handlePreviewError()">
+                    </div>
+                    <p id="imagePreviewError" class="hidden text-xs text-rose-600 mt-1">Không thể tải ảnh từ đường dẫn này, vui lòng kiểm tra lại link.</p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Danh mục <span class="text-rose-500">*</span></label>
+                        <select id="appCategoryInput" class="w-full px-4 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+                            <option value="Quản lý & Học tập">Quản lý & Học tập</option>
+                            <option value="CSDL & Kiểm định">CSDL & Kiểm định</option>
+                            <option value="Hành chính & Điều hành">Hành chính & Điều hành</option>
+                            <option value="Bồi dưỡng & Chuyên môn">Bồi dưỡng & Chuyên môn</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Màu sắc nhận diện</label>
+                        <select id="appColorInput" class="w-full px-4 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+                            <option value="blue">Xanh dương (Mặc định)</option>
+                            <option value="emerald">Xanh lá cây</option>
+                            <option value="indigo">Tím Indigo</option>
+                            <option value="amber">Vàng cam</option>
+                            <option value="rose">Đỏ hồng</option>
+                            <option value="cyan">Xanh ngọc</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Biểu tượng (Icon)</label>
+                        <select id="appIconInput" class="w-full px-4 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+                            <option value="fa-graduation-cap">Mũ tốt nghiệp (Giáo dục)</option>
+                            <option value="fa-database">Cơ sở dữ liệu (CSDL)</option>
+                            <option value="fa-clipboard-check">Bảng kiểm tra (Kiểm định)</option>
+                            <option value="fa-book-open">Sách mở (Học liệu / Tập huấn)</option>
+                            <option value="fa-file-signature">Văn bản / Ký số (Hành chính)</option>
+                            <option value="fa-users">Người dùng / Nhân sự</option>
+                            <option value="fa-chart-line">Biểu đồ / Báo cáo</option>
+                            <option value="fa-globe">Trình duyệt / Website</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Nhãn nổi bật (góc trái ảnh)</label>
+                        <input type="text" id="appBadgeInput" placeholder="Vd: Hot, Phổ biến, Quan trọng..."
+                            class="w-full px-4 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Mô tả ngắn</label>
+                    <textarea id="appDescInput" rows="2" placeholder="Ghi chú chức năng hoặc đối tượng sử dụng..."
+                        class="w-full px-4 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+                </div>
+
+                <div class="flex justify-end gap-3 pt-3 border-t border-slate-100">
+                    <button type="button" onclick="closeAppModal()" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition">Hủy</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">
+                        Lưu ứng dụng
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL XÁC NHẬN XÓA ==================== -->
+    <div id="deleteModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 modal-enter text-center">
+            <div class="bg-rose-100 w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-4">
+                <i class="fa-solid fa-trash-can text-xl text-rose-600"></i>
+            </div>
+            <h3 class="text-lg font-bold text-slate-800 mb-2">Xác nhận xóa?</h3>
+            <p class="text-sm text-slate-500 mb-6">Bạn có chắc chắn muốn xóa ứng dụng <strong id="deleteAppName" class="text-slate-800"></strong> khỏi danh sách không?</p>
+            <div class="flex justify-center gap-3">
+                <button onclick="closeDeleteModal()" class="px-5 py-2.5 rounded-xl text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 transition">Hủy</button>
+                <button onclick="confirmDeleteApp()" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white transition">Xóa ngay</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL CẤU HÌNH GOOGLE SHEET API ==================== -->
+    <div id="apiModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full p-6 modal-enter">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                    <i class="fa-solid fa-table text-emerald-600"></i> Kết nối Google Sheets API
+                </h3>
+                <button onclick="closeApiModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+            <p class="text-sm text-slate-600 mb-4 leading-relaxed">
+                Dán đường dẫn <strong>Web App URL</strong> từ Google Apps Script (triển khai từ file <code>Code.gs</code>) vào ô bên dưới để tự động đồng bộ danh sách phần mềm với Google Sheets.
+            </p>
+            <form onsubmit="saveApiUrl(event)" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Google Apps Script Web App URL</label>
+                    <input type="url" id="apiUrlInput" placeholder="https://script.google.com/macros/s/.../exec"
+                        class="w-full px-4 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <p class="text-xs text-slate-500 mt-1.5">Để trống nếu muốn tạm dùng dữ liệu mẫu cục bộ.</p>
+                </div>
+                <div class="flex justify-end gap-3 pt-2">
+                    <button type="button" onclick="closeApiModal()" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition">Hủy</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">
+                        Lưu & Đồng bộ ngay
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Thông báo Toast (góc phải dưới) -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-slate-800 text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-3 text-sm font-medium">
+            <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400"></i>
+            <span id="toastMessage">Thao tác thành công!</span>
+        </div>
+    </div>
+
+    <!-- Mã nguồn JavaScript xử lý logic -->
+    <script>
+        const CACHE_KEY = 'ngoGiaTu_appsCache_v1';
+        // Mặc định ban đầu không dùng dữ liệu mockup
+        let apps = [];
+
+        const categories = [
+            { name: 'Tất cả', icon: 'fa-layer-group' },
+            { name: 'Quản lý & Học tập', icon: 'fa-graduation-cap' },
+            { name: 'CSDL & Kiểm định', icon: 'fa-database' },
+            { name: 'Hành chính & Điều hành', icon: 'fa-file-signature' },
+            { name: 'Bồi dưỡng & Chuyên môn', icon: 'fa-book-open' }
+        ];
+
+        // Bảng màu gradient cho phần banner mặc định khi chưa có ảnh
+        const colorStyles = {
+            blue: { gradient: 'from-blue-600 via-blue-500 to-cyan-500', text: 'text-blue-600', badgeBg: 'bg-amber-600' },
+            emerald: { gradient: 'from-emerald-600 via-emerald-500 to-teal-500', text: 'text-emerald-600', badgeBg: 'bg-emerald-600' },
+            indigo: { gradient: 'from-indigo-700 via-indigo-600 to-blue-500', text: 'text-indigo-600', badgeBg: 'bg-indigo-600' },
+            amber: { gradient: 'from-amber-500 via-orange-500 to-yellow-500', text: 'text-amber-600', badgeBg: 'bg-orange-600' },
+            rose: { gradient: 'from-rose-600 via-pink-500 to-red-400', text: 'text-rose-600', badgeBg: 'bg-rose-600' },
+            cyan: { gradient: 'from-cyan-600 via-sky-500 to-blue-500', text: 'text-cyan-600', badgeBg: 'bg-sky-600' }
+        };
+
+        let isAdmin = false;
+        let activeCategory = 'Tất cả';
+        let appToDeleteId = null;
+
+        // Dán link Google Apps Script Web App URL mặc định của trường vào đây (hoặc cấu hình trên giao diện)
+        const DEFAULT_SHEET_API_URL = 'https://script.google.com/macros/s/AKfycbybkl2wAeAuGDSUxErgbXxm9trfD3GFt_O-4VDYibeIHbubvBKWKI1iVqRVaRO6f6I/exec';
+        let GOOGLE_SHEET_API_URL = localStorage.getItem('ngoGiaTu_sheetApiUrl') || DEFAULT_SHEET_API_URL;
+
+        // Khởi tạo giao diện khi tải trang
+        window.onload = function () {
+            renderCategories();
+            const hasCache = loadAppsFromCache();
+            if (hasCache) {
+                renderApps();
+            }
+            if (GOOGLE_SHEET_API_URL) {
+                fetchAppsFromSheet(!hasCache);
+            } else if (!hasCache) {
+                renderApps();
+            }
+        };
+
+        // Đọc dữ liệu từ bộ nhớ tạm (localStorage) để hiển thị ngay lập tức
+        function loadAppsFromCache() {
+            try {
+                const raw = localStorage.getItem(CACHE_KEY);
+                if (!raw) return false;
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed)) {
+                    apps = parsed;
+                    return parsed.length > 0;
+                }
+            } catch (e) {
+                console.warn('Không thể đọc bộ nhớ tạm:', e);
+            }
+            return false;
+        }
+
+        // Lưu dữ liệu vào bộ nhớ tạm
+        function saveAppsToCache() {
+            try {
+                localStorage.setItem(CACHE_KEY, JSON.stringify(apps));
+            } catch (e) {
+                console.warn('Không thể lưu bộ nhớ tạm:', e);
+            }
+        }
+
+        // Bật/tắt hiệu ứng skeleton loading khi chưa có cache
+        function toggleSkeleton(show) {
+            const skeleton = document.getElementById('loadingSkeleton');
+            const grid = document.getElementById('appsGrid');
+            const emptyState = document.getElementById('emptyState');
+            if (!skeleton || !grid || !emptyState) return;
+            if (show) {
+                skeleton.classList.remove('hidden');
+                grid.innerHTML = '';
+                emptyState.classList.add('hidden');
+                emptyState.classList.remove('flex');
+            } else {
+                skeleton.classList.add('hidden');
+            }
+        }
+
+        // Hàm hiển thị trạng thái đang đồng bộ
+        function setSyncLoading(loading) {
+            const el = document.getElementById('syncStatus');
+            if (!el) return;
+            if (loading) {
+                el.classList.remove('hidden');
+                el.classList.add('inline-flex');
+            } else {
+                el.classList.add('hidden');
+                el.classList.remove('inline-flex');
+            }
+        }
+
+        // Hiển thị thanh lọc danh mục dạng nút bo tròn có icon
+        function renderCategories() {
+            const container = document.getElementById('categoryFilters');
+            if (!container) return;
+            container.innerHTML = categories.map(cat => {
+                const isActive = cat.name === activeCategory;
+                return `
+                    <button onclick="selectCategory('${cat.name}')"
+                        class="px-4 py-2.5 rounded-xl text-base font-medium transition flex items-center gap-2 cursor-pointer border ${
+                            isActive
+                                ? 'bg-blue-600 text-white border-blue-600 shadow-md shadow-blue-500/20'
+                                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300'
+                        }">
+                        <i class="fa-solid ${cat.icon} ${isActive ? 'text-white' : 'text-blue-600'}"></i>
+                        <span>${cat.name}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectCategory(catName) {
+            activeCategory = catName;
+            renderCategories();
+            renderApps();
+        }
+
+        // Hiển thị lưới các thẻ ứng dụng
+        function renderApps() {
+            const grid = document.getElementById('appsGrid');
+            const emptyState = document.getElementById('emptyState');
+            const countEl = document.getElementById('appCount');
+            const searchInput = document.getElementById('searchInput');
+            const keyword = searchInput ? searchInput.value.trim().toLowerCase() : '';
+
+            const filtered = apps.filter(app => {
+                const matchCat = activeCategory === 'Tất cả' || app.category === activeCategory;
+                const matchText = !keyword ||
+                    (app.name || '').toLowerCase().includes(keyword) ||
+                    (app.description || '').toLowerCase().includes(keyword) ||
+                    (app.category || '').toLowerCase().includes(keyword);
+                return matchCat && matchText;
+            });
+
+            if (countEl) countEl.textContent = filtered.length;
+
+            if (filtered.length === 0) {
+                grid.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                emptyState.classList.add('flex');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            emptyState.classList.remove('flex');
+
+            grid.innerHTML = filtered.map(app => {
+                const style = colorStyles[app.color] || colorStyles.blue;
+                const safeName = (app.name || '').replace(/'/g, "\\'");
+                const hasImage = app.image && app.image.trim() !== '';
+
+                return `
+                    <div class="app-card bg-white rounded-2xl border border-slate-200/80 overflow-hidden flex flex-col shadow-sm">
+                        <a href="${app.url}" target="_blank" rel="noopener noreferrer" class="block relative aspect-[16/9] overflow-hidden bg-slate-100 group">
+                            ${hasImage
+                                ? `<img src="${app.image}" alt="${app.name}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.parentElement.innerHTML='<div class=\\'w-full h-full bg-gradient-to-br ${style.gradient} flex items-center justify-center p-4\\'><i class=\\'fa-solid ${app.icon || 'fa-globe'} text-5xl text-white/90\\'></i></div>';">`
+                                : `<div class="w-full h-full bg-gradient-to-br ${style.gradient} flex flex-col items-center justify-center p-4 text-white text-center group-hover:scale-105 transition-transform duration-300">
+                                     <i class="fa-solid ${app.icon || 'fa-globe'} text-5xl mb-2 drop-shadow-sm"></i>
+                                     <span class="text-sm font-semibold bg-white/20 backdrop-blur-sm px-3 py-1 rounded-full">${app.category || ''}</span>
+                                   </div>`
+                            }
+                            ${app.badge ? `<span class="absolute top-3 left-3 ${style.badgeBg} text-white text-xs font-bold px-2.5 py-1 rounded-lg shadow-sm">${app.badge}</span>` : ''}
+                        </a>
+
+                        <div class="p-4 flex flex-col flex-grow">
+                            <a href="${app.url}" target="_blank" rel="noopener noreferrer" class="font-bold text-lg text-slate-800 hover:text-blue-600 transition line-clamp-2 mb-1.5 leading-snug">
+                                ${app.name}
+                            </a>
+                            <p class="text-sm text-slate-500 line-clamp-2 mb-4 flex-grow leading-relaxed">
+                                ${app.description || 'Nhấn để truy cập nhanh ứng dụng.'}
+                            </p>
+
+                            <div class="flex items-center justify-between gap-2 pt-3 border-t border-slate-100 mt-auto">
+                                <a href="${app.url}" target="_blank" rel="noopener noreferrer" class="flex-1 bg-blue-50 hover:bg-blue-600 text-blue-700 hover:text-white text-sm font-semibold py-2 px-3 rounded-xl transition text-center flex items-center justify-center gap-1.5">
+                                    <span>Truy cập</span>
+                                    <i class="fa-solid fa-arrow-up-right-from-square text-xs"></i>
+                                </a>
+                                <button onclick="copyUrl('${app.url}')" title="Sao chép đường dẫn" class="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition cursor-pointer">
+                                    <i class="fa-regular fa-copy"></i>
+                                </button>
+                                ${isAdmin ? `
+                                    <button onclick="openAppModal('${app.id}')" title="Chỉnh sửa" class="p-2 text-amber-500 hover:bg-amber-50 rounded-xl transition cursor-pointer">
+                                        <i class="fa-solid fa-pen-to-square"></i>
+                                    </button>
+                                    <button onclick="openDeleteModal('${app.id}', '${safeName}')" title="Xóa" class="p-2 text-rose-500 hover:bg-rose-50 rounded-xl transition cursor-pointer">
+                                        <i class="fa-solid fa-trash-can"></i>
+                                    </button>
+                                ` : ''}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ==================== XỬ LÝ ĐĂNG NHẬP QUẢN TRỊ ====================
+        function openLoginModal() {
+            document.getElementById('pinInput').value = '';
+            document.getElementById('loginError').classList.add('hidden');
+            document.getElementById('loginModal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('pinInput').focus(), 100);
+        }
+
+        function closeLoginModal() {
+            document.getElementById('loginModal').classList.add('hidden');
+        }
+
+        function handleLogin(event) {
+            event.preventDefault();
+            const pin = document.getElementById('pinInput').value.trim();
+            if (pin === '210991') {
+                isAdmin = true;
+                closeLoginModal();
+                updateAdminUI();
+                renderApps();
+                showToast('Đăng nhập quản trị thành công!');
+            } else {
+                document.getElementById('loginError').classList.remove('hidden');
+            }
+        }
+
+        function closeAppModal() {
+            document.getElementById('appModal').classList.add('hidden');
+        }
+
+        // Tải danh sách ứng dụng từ Google Sheets
+        async function fetchAppsFromSheet(showSkeleton = false) {
+            if (!GOOGLE_SHEET_API_URL) return;
+            setSyncLoading(true);
+            if (showSkeleton) toggleSkeleton(true);
+            try {
+                const res = await fetch(GOOGLE_SHEET_API_URL);
+                const result = await res.json();
+                if (result.status === 'success' && Array.isArray(result.data)) {
+                    apps = result.data;
+                    saveAppsToCache();
+                } else {
+                    showToast('Không thể đọc dữ liệu từ Google Sheet.');
+                }
+            } catch (err) {
+                console.error('Lỗi tải dữ liệu:', err);
+                showToast(apps.length > 0 ? 'Đang hiển thị dữ liệu từ bộ nhớ tạm.' : 'Lỗi kết nối Google Sheet.');
+            } finally {
+                if (showSkeleton) toggleSkeleton(false);
+                renderApps();
+                setSyncLoading(false);
+            }
+        }
+
+        // Gửi thao tác Thêm / Sửa / Xóa lên Google Sheets
+        async function sendToSheet(action, payload) {
+            if (!GOOGLE_SHEET_API_URL) return true;
+            setSyncLoading(true);
+            try {
+                const res = await fetch(GOOGLE_SHEET_API_URL, {
+                    method: 'POST',
+                    // Dùng text/plain để tránh lỗi CORS preflight với Google Apps Script
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({ action, data: payload })
+                });
+                const result = await res.json();
+                return result.status === 'success';
+            } catch (err) {
+                console.error('Lỗi ghi dữ liệu:', err);
+                showToast('Không thể lưu lên Google Sheet, vui lòng kiểm tra lại link API.');
+                return false;
+            } finally {
+                setSyncLoading(false);
+            }
+        }
+
+        function logoutAdmin() {
+            isAdmin = false;
+            updateAdminUI();
+            renderApps();
+            showToast('Đã đăng xuất khỏi chế độ quản trị.');
+        }
+
+        function updateAdminUI() {
+            const btnLogin = document.getElementById('btnLogin');
+            const btnLogout = document.getElementById('btnLogout');
+            const btnAdd = document.getElementById('btnAddApp');
+            const btnConfigApi = document.getElementById('btnConfigApi');
+            const badge = document.getElementById('adminBadge');
+
+            if (isAdmin) {
+                btnLogin.classList.add('hidden');
+                btnLogout.classList.remove('hidden');
+                btnAdd.classList.remove('hidden');
+                btnConfigApi.classList.remove('hidden');
+                badge.classList.remove('hidden');
+                badge.classList.add('flex');
+            } else {
+                btnLogin.classList.remove('hidden');
+                btnLogout.classList.add('hidden');
+                btnAdd.classList.add('hidden');
+                btnConfigApi.classList.add('hidden');
+                badge.classList.add('hidden');
+                badge.classList.remove('flex');
+            }
+        }
+
+        function openApiModal() {
+            document.getElementById('apiUrlInput').value = GOOGLE_SHEET_API_URL;
+            document.getElementById('apiModal').classList.remove('hidden');
+        }
+
+        function closeApiModal() {
+            document.getElementById('apiModal').classList.add('hidden');
+        }
+
+        async function saveApiUrl(event) {
+            event.preventDefault();
+            GOOGLE_SHEET_API_URL = document.getElementById('apiUrlInput').value.trim();
+            localStorage.setItem('ngoGiaTu_sheetApiUrl', GOOGLE_SHEET_API_URL);
+            closeApiModal();
+            if (GOOGLE_SHEET_API_URL) {
+                showToast('Đã lưu link API, đang đồng bộ dữ liệu...');
+                await fetchAppsFromSheet(apps.length === 0);
+            } else {
+                showToast('Đã ngắt kết nối Google Sheet.');
+            }
+        }
+
+        // ==================== XỬ LÝ THÊM / SỬA ỨNG DỤNG ====================
+        function updateImagePreview(url) {
+            const container = document.getElementById('imagePreviewContainer');
+            const img = document.getElementById('imagePreview');
+            const errorMsg = document.getElementById('imagePreviewError');
+            const trimmed = (url || '').trim();
+
+            if (!trimmed) {
+                container.classList.add('hidden');
+                errorMsg.classList.add('hidden');
+                img.src = '';
+                return;
+            }
+            errorMsg.classList.add('hidden');
+            container.classList.remove('hidden');
+            img.src = trimmed;
+        }
+
+        function handlePreviewError() {
+            document.getElementById('imagePreviewContainer').classList.add('hidden');
+            document.getElementById('imagePreviewError').classList.remove('hidden');
+        }
+
+        function openAppModal(appId = null) {
+            const modal = document.getElementById('appModal');
+            const title = document.getElementById('appModalTitle');
+            
+            if (appId) {
+                const app = apps.find(a => a.id === appId);
+                if (!app) return;
+                title.innerHTML = '<i class="fa-solid fa-pen-to-square text-blue-600"></i> Chỉnh sửa ứng dụng';
+                document.getElementById('editAppId').value = app.id;
+                document.getElementById('appNameInput').value = app.name;
+                document.getElementById('appUrlInput').value = app.url;
+                document.getElementById('appImageInput').value = app.image || '';
+                updateImagePreview(app.image || '');
+                document.getElementById('appCategoryInput').value = app.category;
+                document.getElementById('appColorInput').value = app.color;
+                document.getElementById('appIconInput').value = app.icon;
+                document.getElementById('appBadgeInput').value = app.badge || '';
+                document.getElementById('appDescInput').value = app.description;
+            } else {
+                title.innerHTML = '<i class="fa-solid fa-plus-circle text-emerald-600"></i> Thêm ứng dụng mới';
+                document.getElementById('editAppId').value = '';
+                document.getElementById('appNameInput').value = '';
+                document.getElementById('appUrlInput').value = 'https://';
+                document.getElementById('appImageInput').value = '';
+                updateImagePreview('');
+                document.getElementById('appCategoryInput').value = 'Quản lý & Học tập';
+                document.getElementById('appColorInput').value = 'blue';
+                document.getElementById('appIconInput').value = 'fa-globe';
+                document.getElementById('appBadgeInput').value = '';
+                document.getElementById('appDescInput').value = '';
+            }
+            modal.classList.remove('hidden');
+        }
+        async function handleSaveApp(event) {
+            event.preventDefault();
+            const id = document.getElementById('editAppId').value;
+            const newAppData = {
+                id: id || Date.now().toString(),
+                name: document.getElementById('appNameInput').value.trim(),
+                url: document.getElementById('appUrlInput').value.trim(),
+                image: document.getElementById('appImageInput').value.trim(),
+                category: document.getElementById('appCategoryInput').value,
+                color: document.getElementById('appColorInput').value,
+                icon: document.getElementById('appIconInput').value,
+                badge: document.getElementById('appBadgeInput').value.trim(),
+                description: document.getElementById('appDescInput').value.trim()
+            };
+
+            if (id) {
+                const index = apps.findIndex(a => a.id === id);
+                if (index !== -1) apps[index] = newAppData;
+                saveAppsToCache();
+                closeAppModal();
+                renderApps();
+                const ok = await sendToSheet('update', newAppData);
+                showToast(ok ? 'Đã cập nhật & đồng bộ Google Sheet!' : 'Đã cập nhật tạm thời (lỗi đồng bộ Sheet).');
+            } else {
+                apps.unshift(newAppData);
+                saveAppsToCache();
+                closeAppModal();
+                renderApps();
+                const ok = await sendToSheet('add', newAppData);
+                showToast(ok ? 'Đã thêm mới & đồng bộ Google Sheet!' : 'Đã thêm tạm thời (lỗi đồng bộ Sheet).');
+            }
+        }
+
+        // ==================== XỬ LÝ XÓA ỨNG DỤNG ====================
+        function openDeleteModal(id, name) {
+            appToDeleteId = id;
+            document.getElementById('deleteAppName').textContent = name;
+            document.getElementById('deleteModal').classList.remove('hidden');
+        }
+
+        function closeDeleteModal() {
+            appToDeleteId = null;
+            document.getElementById('deleteModal').classList.add('hidden');
+        }
+
+        async function confirmDeleteApp() {
+            if (appToDeleteId) {
+                const targetId = appToDeleteId;
+                apps = apps.filter(a => a.id !== targetId);
+                saveAppsToCache();
+                closeDeleteModal();
+                renderApps();
+                const ok = await sendToSheet('delete', { id: targetId });
+                showToast(ok ? 'Đã xóa & đồng bộ Google Sheet!' : 'Đã xóa tạm thời (lỗi đồng bộ Sheet).');
+            }
+        }
+
+        // ==================== TIỆN ÍCH KHÁC ====================
+        function copyUrl(url) {
+            const tempInput = document.createElement('input');
+            tempInput.value = url;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            showToast('Đã sao chép đường dẫn: ' + url);
+        }
+
+        let toastTimeout;
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMessage').textContent = message;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+    </script>
 </body>
 </html>
